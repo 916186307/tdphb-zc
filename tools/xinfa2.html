@@ -1,0 +1,1495 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0a1b30" />
+<meta name="color-scheme" content="dark" />
+<title>衍心模拟器 · CY</title>
+<meta name="description" content="天涯明月刀 OL 心法衍心模拟：星图点选研习孔位算消耗，亦可模拟衍心抽卡（凝心/承武、保底阈值、里程碑）。" />
+<meta property="og:title" content="衍心模拟器 · CY" />
+<meta property="og:type" content="website" />
+<link rel="icon" href="../favicon.ico" sizes="any" />
+<style>
+:root{
+  --ink:#0a1b30;--ink-2:#071322;
+  --panel:#0d2340;--panel-2:#102a4a;
+  --line:#1d3d63;--line-2:#23496f;
+  --gold:#ffdd95;--gold-dim:#c9a961;
+  --fog:#f8fbff;--mist:#bddaf1;--dim:#7f9ab8;
+  --ok:#9fe6c2;--orange:#ff9a3c;
+  --t0:#98a4b4;--t1:#2e92f8;--t2:#d057c3;--t3:#ffea00;--t4:#ff9900;
+  --sans:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  min-height:100vh;color:var(--fog);font-family:var(--sans);
+  background:
+    radial-gradient(120% 55% at 50% 0%, rgba(60,120,190,.16) 0%, transparent 60%),
+    linear-gradient(180deg,#071322 0%,#0a1b30 40%,#0c2137 100%);
+  background-attachment:fixed;-webkit-font-smoothing:antialiased;
+}
+.topbar{
+  position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:10px;
+  padding:10px clamp(12px,3vw,28px);
+  background:rgba(7,19,34,.94);backdrop-filter:blur(14px);
+  border-bottom:2px solid var(--line);
+}
+.topbar a.home{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:6px 11px 6px 7px;border:2px solid var(--line-2);border-radius:999px;
+  color:var(--mist);font-size:13px;text-decoration:none;flex-shrink:0;
+}
+.topbar a.home:hover{color:var(--gold);border-color:rgba(255,221,149,.5);background:rgba(255,221,149,.07)}
+.topbar__brand{display:flex;align-items:baseline;gap:8px;min-width:0}
+.topbar__brand b{font-size:14px;letter-spacing:.1em;color:var(--gold);white-space:nowrap}
+.topbar__brand span{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar__right{margin-left:auto;font-size:11px;letter-spacing:.16em;color:var(--dim);white-space:nowrap}
+
+.shell{width:min(1320px,100%);margin:0 auto;padding:clamp(14px,2.6vw,22px) clamp(10px,2.4vw,20px) 90px}
+
+.tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center}
+.tab{
+  padding:8px 16px;font-family:inherit;font-size:13px;letter-spacing:.05em;cursor:pointer;
+  color:var(--mist);background:rgba(13,35,64,.7);border:2px solid var(--line);
+}
+.tab:hover{border-color:var(--line-2);color:var(--fog)}
+.tab.is-on{color:var(--gold);border-color:rgba(255,221,149,.6);background:rgba(255,221,149,.09)}
+.tab .badge{
+  display:inline-block;margin-left:6px;padding:0 5px;font-size:10px;
+  background:var(--gold-dim);color:var(--ink);font-family:var(--mono);
+}
+.tabs__right{margin-left:auto;font-size:11px;color:var(--dim);letter-spacing:.1em}
+.pane{display:none}
+.pane.is-on{display:block}
+
+.panel{background:rgba(13,35,64,.5);border:2px solid var(--line);margin-bottom:14px}
+.panel__head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.panel__head h2{margin:0;font-size:13px;letter-spacing:.06em;color:var(--gold);font-weight:600}
+.panel__head i{flex:1;height:1px;background:linear-gradient(90deg,var(--line-2),transparent)}
+.panel__body{padding:14px}
+
+/* ========== 星图 ========== */
+.star-layout{display:grid;grid-template-columns:224px minmax(0,1fr) 300px;gap:12px;align-items:start}
+@media(max-width:1080px){.star-layout{grid-template-columns:1fr}}
+@media(min-width:1081px) and (max-width:1240px){.star-layout{grid-template-columns:200px minmax(0,1fr) 260px}}
+
+.booklist{background:rgba(13,35,64,.5);border:2px solid var(--line);max-height:calc(100vh - 130px);display:flex;flex-direction:column;position:sticky;top:64px}
+.booklist--short{max-height:600px}
+.booklist__head{padding:8px 10px;border-bottom:1px solid var(--line)}
+.booklist__head input{
+  width:100%;padding:7px 9px;font-family:inherit;font-size:12.5px;
+  color:var(--fog);background:var(--ink-2);border:2px solid var(--line-2);
+}
+.booklist__head input:focus{outline:2px solid var(--gold);outline-offset:1px}
+.booklist__body{overflow:auto;padding:6px}
+.bk{
+  display:flex;align-items:center;gap:9px;width:100%;padding:6px 8px;
+  background:transparent;border:2px solid transparent;color:var(--mist);
+  font-family:inherit;font-size:13px;text-align:left;cursor:pointer;
+}
+.bk:hover{background:rgba(16,42,74,.7);color:var(--fog)}
+.bk.is-on{border-color:rgba(255,221,149,.5);background:rgba(107,83,32,.35);color:var(--gold)}
+.bk img{width:24px;height:24px;object-fit:contain;flex-shrink:0}
+.bk span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bk em{font-style:normal;font-size:10px;font-family:var(--mono);color:var(--dim)}
+.bk__q{font-size:9px;padding:0 4px;border:1px solid var(--line-2);color:var(--dim);flex-shrink:0}
+.bk__q.p{color:var(--orange);border-color:rgba(255,154,60,.5)}
+
+.stage{background:rgba(9,24,42,.6);border:2px solid var(--line);position:relative;overflow:hidden}
+.stage__head{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.stage__head h2{margin:0;font-size:14px;color:var(--gold);letter-spacing:.06em}
+.stage__sub{font-size:11.5px;color:var(--dim)}
+.stage__right{margin-left:auto;display:flex;gap:6px;align-items:center}
+.stage__nav{display:flex;gap:5px;align-items:center}
+.stage__nav button{
+  width:26px;height:26px;display:grid;place-items:center;cursor:pointer;font-family:inherit;
+  background:#12304f;border:2px solid var(--line-2);color:var(--mist);
+}
+.stage__nav button:hover{color:var(--gold);border-color:rgba(255,221,149,.5)}
+.stage__nav button:disabled{opacity:.35;cursor:not-allowed}
+.stage__nav b{font-family:var(--mono);font-size:12px;color:var(--gold);min-width:52px;text-align:center}
+
+.mapwrap{position:relative;padding:6px}
+#map{display:block;width:100%;height:auto;overflow:visible}
+.node{cursor:pointer}
+.node circle.hit{fill:transparent}
+.node .ring{transition:stroke .16s,filter .16s}
+.node:hover .ring{stroke:#ffdd95}
+.node .glow{opacity:0}
+.node.is-on .glow{opacity:1}
+.node text{pointer-events:none;font-family:var(--mono)}
+.rowband{font-size:11px;fill:var(--dim);font-family:var(--sans);letter-spacing:.3em}
+
+.tip{
+  position:absolute;z-index:8;pointer-events:none;opacity:0;transition:opacity .12s;
+  padding:8px 11px;font-size:11.5px;line-height:1.7;
+  background:rgba(7,19,34,.97);border:1px solid var(--line-2);color:var(--mist);
+  max-width:230px;box-shadow:0 6px 20px rgba(0,0,0,.5);
+}
+.tip b{color:var(--gold);display:block;margin-bottom:3px;font-size:12.5px}
+.tip .tt{color:var(--dim);font-family:var(--mono)}
+
+/* 右侧结果 */
+.side{display:flex;flex-direction:column;gap:12px}
+.sidecard{background:rgba(13,35,64,.5);border:2px solid var(--line)}
+.sidecard__head{padding:9px 12px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.sidecard__head h3{margin:0;font-size:12.5px;color:var(--gold);letter-spacing:.06em;font-weight:600}
+.sidecard__head span{margin-left:auto;font-size:10.5px;color:var(--dim)}
+.sidecard__body{padding:12px}
+.power{text-align:center;margin-bottom:12px}
+.power__label{font-size:11px;color:var(--dim);letter-spacing:.1em}
+.power__val{font-size:30px;font-family:var(--mono);color:var(--gold);line-height:1.2}
+.power__val small{font-size:14px;color:var(--dim)}
+.power__delta{font-size:11.5px;color:var(--ok);font-family:var(--mono)}
+.kv{display:flex;justify-content:space-between;gap:8px;padding:5px 0;font-size:11.5px;border-bottom:1px solid rgba(29,61,99,.45)}
+.kv:last-child{border-bottom:none}
+.kv span{color:var(--dim)}
+.kv b{font-family:var(--mono);color:var(--fog);font-weight:400}
+.kv b.hl{color:var(--gold)}
+
+/* 抽卡 */
+.draw-stage{padding:22px 14px;text-align:center;position:relative;min-height:200px;display:flex;flex-direction:column;justify-content:center}
+.draw-stage__title{font-size:12px;letter-spacing:.2em;color:var(--dim);margin-bottom:18px}
+.slots-show{display:flex;gap:28px;justify-content:center;flex-wrap:wrap}
+.slotbox2{width:150px;text-align:center;cursor:pointer;position:relative}
+.slotbox2:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
+.slotbox2__orb{
+  width:92px;height:92px;margin:0 auto 8px;border-radius:50%;
+  display:grid;place-items:center;font-size:31px;font-weight:700;
+  border:2px dashed var(--line-2);color:var(--dim);
+  background:radial-gradient(circle at 50% 35%, rgba(255,255,255,.07), transparent 70%);
+  transition:border-color .2s,box-shadow .2s,color .2s;
+}
+.slotbox2.has .slotbox2__orb{
+  border-style:solid;color:var(--ink);font-weight:700;
+  box-shadow:0 0 0 3px rgba(255,255,255,.08),inset 0 -8px 18px rgba(0,0,0,.25);
+}
+.slotbox2__name{font-size:12.5px;color:var(--mist)}
+.slotbox2__hint{font-size:10.5px;color:var(--dim);margin-top:2px}
+.slotbox2__plus{
+  position:absolute;right:-6px;bottom:34px;width:22px;height:22px;border-radius:50%;
+  background:var(--gold-dim);color:var(--ink);display:grid;place-items:center;font-size:15px;font-weight:700;
+}
+.connector{display:flex;align-items:center;justify-content:center;color:var(--line-2);font-size:20px}
+
+.draw-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:20px}
+.dbtn{
+  min-width:140px;padding:11px 22px;font-family:inherit;font-size:13.5px;cursor:pointer;
+  color:var(--fog);background:linear-gradient(180deg,#1a3a5e,#102a4a);border:2px solid var(--line-2);
+}
+.dbtn:hover:not(:disabled){border-color:rgba(255,221,149,.55);background:linear-gradient(180deg,#20456e,#123050)}
+.dbtn:disabled{opacity:.45;cursor:not-allowed}
+.dbtn--gold{background:linear-gradient(180deg,#6b5320,#4a3714);border-color:rgba(255,221,149,.6);color:#fff3cf}
+.dbtn--gold:hover:not(:disabled){background:linear-gradient(180deg,#7d6126,#553f17);border-color:var(--gold)}
+.draw-note{margin-top:12px;font-size:11.5px;color:var(--dim);line-height:1.8}
+
+/* ===== 衍心（无象衍心）三栏布局 ===== */
+.wxfx-layout{display:grid;grid-template-columns:280px minmax(0,1fr) 320px;gap:12px;align-items:start}
+@media(max-width:1180px){.wxfx-layout{grid-template-columns:1fr}}
+.wxfx-side{display:flex;flex-direction:column;gap:12px}
+.wxfx-right{position:sticky;top:64px}
+.wxfx-center{min-height:520px;display:flex;flex-direction:column}
+.wxfx-stage{
+  flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;
+  background:
+    radial-gradient(70% 55% at 50% 42%, rgba(120,170,230,.13) 0%, transparent 70%),
+    radial-gradient(45% 40% at 50% 38%, rgba(190,215,255,.08) 0%, transparent 70%);
+}
+.wx-hero{text-align:center;margin-bottom:4px}
+.wx-hero h3{margin:0;font-size:26px;letter-spacing:.42em;font-weight:400;color:#f0e6cf;
+  text-shadow:0 0 22px rgba(255,221,149,.28);padding-left:.42em}
+.wx-hero p{margin:7px 0 0;font-size:11.5px;letter-spacing:.22em;color:var(--dim)}
+.wx-orbit{display:flex;gap:clamp(40px,8vw,110px);justify-content:center;align-items:flex-start;margin:26px 0 6px;position:relative}
+.wx-orbit::before{
+  content:'';position:absolute;left:50%;top:46px;transform:translate(-50%,-50%);
+  width:clamp(300px,34vw,460px);height:clamp(300px,34vw,460px);
+  border-radius:50%;border:1px solid rgba(160,200,240,.13);pointer-events:none;
+}
+.wx-node{position:relative;width:132px;text-align:center;cursor:pointer}
+.wx-node:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
+.wx-node__ring{
+  width:104px;height:104px;margin:0 auto 10px;border-radius:50%;overflow:hidden;
+  display:grid;place-items:center;
+  background:radial-gradient(circle at 50% 30%, rgba(120,160,220,.35), rgba(10,24,44,.9) 78%);
+  border:2px solid rgba(150,190,240,.45);
+  box-shadow:0 0 22px rgba(90,140,210,.28), inset 0 0 24px rgba(90,140,210,.2);
+  transition:border-color .16s, box-shadow .16s;
+}
+.wx-node:hover .wx-node__ring{border-color:rgba(255,221,149,.75);box-shadow:0 0 28px rgba(255,221,149,.3)}
+.wx-node__ring img{width:78%;height:78%;object-fit:contain;display:block;filter:drop-shadow(0 2px 8px rgba(0,0,0,.5))}
+.wx-node__ring:empty::after{content:'？';font-size:30px;color:var(--dim)}
+.wx-node__label{font-size:12.5px;color:var(--gold);letter-spacing:.04em;line-height:1.5}
+.wx-node__plus{
+  position:absolute;right:8px;top:80px;width:24px;height:24px;border-radius:50%;
+  background:rgba(10,24,44,.95);border:1.5px solid rgba(150,190,240,.6);color:var(--mist);
+  display:grid;place-items:center;font-size:14px;line-height:1;
+}
+
+/* 里程碑条目 */
+.mstep{padding:8px 0;border-bottom:1px solid rgba(29,61,99,.5)}
+.mstep:last-of-type{border-bottom:none}
+.mstep__l{display:flex;align-items:baseline;gap:7px;margin-bottom:5px}
+.mstep__l span{font-size:10.5px;color:var(--dim);font-family:var(--mono);flex-shrink:0}
+.mstep__l em{font-style:normal;font-size:11.5px;color:var(--mist);line-height:1.5}
+.mstep.is-ok .mstep__l em{color:var(--fog)}
+.mstep .dbtn{width:100%;min-width:0;padding:5px 0;font-size:11px}
+
+/* 心法库 */
+.lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.libcard{
+  position:relative;padding:9px;background:rgba(9,24,42,.7);border:2px solid var(--line);
+  cursor:pointer;transition:border-color .14s;display:flex;flex-direction:column;
+}
+.libcard:hover{border-color:rgba(255,221,149,.5)}
+.libcard.is-on{border-color:var(--gold);background:rgba(107,83,32,.3)}
+.libcard__top{display:flex;gap:9px;align-items:flex-start;margin-bottom:7px}
+.libcard__top img{width:44px;height:44px;object-fit:contain;flex-shrink:0}
+.libcard__t{min-width:0}
+.libcard__t b{display:block;font-size:12.5px;color:var(--gold);line-height:1.35}
+.libcard__t span{font-size:10.5px;color:var(--dim)}
+.libcard__dots{display:flex;gap:3px;margin:4px 0}
+.libcard__dots i{width:7px;height:7px;border-radius:50%;background:rgba(150,190,240,.25);display:block}
+.libcard__dots i.on{background:#5aa9ff;box-shadow:0 0 6px rgba(90,169,255,.8)}
+.libcard__powers{font-size:10.5px;color:var(--mist);line-height:1.65;margin-top:auto}
+.libcard__powers em{font-style:normal;color:var(--dim)}
+.libcard__acts{display:flex;gap:4px;margin-top:8px}
+.libcard__acts button{
+  flex:1;padding:4px 0;font-family:inherit;font-size:10.5px;cursor:pointer;
+  background:#12304f;border:1px solid var(--line-2);color:var(--mist);
+}
+.libcard__acts button:hover{color:var(--gold);border-color:rgba(255,221,149,.5)}
+.libcard__new{position:absolute;right:6px;top:6px;width:6px;height:6px;border-radius:50%;background:var(--orange)}
+
+/* 右侧产物详情 */
+.pv-power{display:flex;align-items:baseline;gap:8px;justify-content:center;margin-bottom:4px}
+.pv-power b{font-size:26px;font-family:var(--mono);color:var(--gold);line-height:1.2}
+.pv-power span{font-size:15px;color:var(--dim);font-family:var(--mono)}
+.pv-power .to{color:var(--dim);font-size:14px}
+.pv-power .now{color:var(--ok)}
+.pv-sub{text-align:center;font-size:10.5px;color:var(--dim);margin-bottom:10px}
+.pv-break{border:1px solid var(--line);padding:2px 0;margin-bottom:10px}
+.pv-break div{display:flex;justify-content:space-between;padding:4px 9px;font-size:11.5px;border-bottom:1px solid rgba(29,61,99,.4)}
+.pv-break div:last-child{border-bottom:none}
+.pv-break span{color:var(--dim)}
+.pv-break b{font-family:var(--mono);color:var(--mist);font-weight:400}
+.pv-break b.zero{color:var(--dim)}
+.pv-attrs{font-size:11.5px}
+.pv-attrs .r{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid rgba(29,61,99,.32)}
+.pv-attrs .r span{color:var(--mist)}
+.pv-attrs .r b{font-family:var(--mono);color:var(--dim);font-weight:400}
+.pv-attrs .r b.on{color:var(--fog)}
+.pv-ning{margin-top:10px;padding-top:9px;border-top:1px solid var(--line)}
+.pv-ning h5{margin:0 0 6px;font-size:11.5px;color:var(--gold);font-weight:600;display:flex;align-items:center;gap:5px}
+.pv-ning h5 em{font-style:normal;font-size:10px;color:var(--dim)}
+.pv-choice{
+  display:flex;align-items:center;gap:7px;width:100%;padding:7px 9px;margin-bottom:5px;
+  background:rgba(9,24,42,.8);border:1px solid var(--line);color:var(--mist);
+  font-family:inherit;font-size:11.5px;text-align:left;cursor:pointer;
+}
+.pv-choice:hover{border-color:rgba(255,221,149,.5)}
+.pv-choice.is-on{border-color:rgba(255,221,149,.75);background:rgba(107,83,32,.3);color:var(--gold)}
+.pv-choice b{font-family:var(--mono);font-weight:400;margin-left:auto;color:var(--fog)}
+.pv-choice.is-on b{color:var(--gold)}
+
+/* 凝心/承武弹窗（原站米色卡片风格） */
+.wxdlg{background:linear-gradient(180deg,#e8eef5,#dde6ef);color:#2b3a4d;border:1px solid #9fb3c8}
+.wxdlg .dlg__head{border-bottom:1px solid #b9c8d8}
+.wxdlg .dlg__head h3{color:#1f3b5c;letter-spacing:.2em}
+.wxdlg .dlg__x{border-color:#9fb3c8;color:#4a5f78}
+.wxdlg .dlg__x:hover{color:#1f3b5c;border-color:#1f3b5c}
+.wxdlg .cand{background:#fff;border:1px solid #b9c8d8;color:#2b3a4d}
+.wxdlg .cand:hover{border-color:#3f7fbf;color:#1f3b5c}
+.wxdlg .cand.is-on{border-color:#3f7fbf;background:#e7f1fb}
+.wxdlg .cand b{color:#1f3b5c}
+.wxdlg .cand span{color:#6c8299}
+.ning-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.ning-opt{
+  display:flex;align-items:center;gap:7px;padding:10px 12px;cursor:pointer;font-family:inherit;
+  background:#fff;border:1px solid #b9c8d8;color:#2b3a4d;font-size:12.5px;text-align:left;
+}
+.ning-opt:hover{border-color:#3f7fbf}
+.ning-opt.is-on{border-color:#3f7fbf;background:#e7f1fb;box-shadow:inset 0 0 0 1px #3f7fbf}
+.ning-opt i{width:7px;height:7px;border:1px solid #8fa6bd;border-radius:50%;flex-shrink:0}
+.ning-opt.is-on i{background:#3f7fbf;border-color:#3f7fbf}
+.ning-opt b{margin-left:auto;font-family:var(--mono);color:#4a6b8f;font-weight:400;font-size:11.5px}
+.wxdlg-note{text-align:center;font-size:11px;color:#b23a3a;margin-top:12px}
+.wxdlg-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.wxdlg-acts .ok{
+  padding:8px 26px;font-family:inherit;font-size:12.5px;cursor:pointer;
+  background:linear-gradient(180deg,#f3e2bb,#e2cb9b);border:1px solid #b99f6b;color:#4a3a12;
+}
+.wxdlg-acts .ok:disabled{opacity:.5;cursor:not-allowed}
+.cheng-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:9px}
+.cheng-opt{
+  padding:9px 6px;cursor:pointer;font-family:inherit;text-align:center;
+  background:#fff;border:1px solid #b9c8d8;color:#2b3a4d;
+}
+.cheng-opt:hover{border-color:#3f7fbf}
+.cheng-opt.is-on{border-color:#3f7fbf;background:#e7f1fb;box-shadow:inset 0 0 0 1px #3f7fbf}
+.cheng-opt.dis{opacity:.42;cursor:not-allowed}
+.cheng-opt img{width:42px;height:42px;object-fit:contain;display:block;margin:0 auto 5px}
+.cheng-opt b{display:block;font-size:11.5px;color:#1f3b5c;line-height:1.4}
+.cheng-opt span{display:block;font-size:10.5px;color:#6c8299;font-family:var(--mono)}
+
+/* 卡槽选择弹窗 */
+.slot-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+.slot-pick button{
+  padding:9px 6px;cursor:pointer;font-family:inherit;background:#fff;border:1px solid #b9c8d8;color:#2b3a4d;
+}
+.slot-pick button:hover{border-color:#3f7fbf}
+.slot-pick button.is-on{border-color:#3f7fbf;background:#e7f1fb}
+.slot-pick img{width:40px;height:40px;object-fit:contain;display:block;margin:0 auto 4px}
+.slot-pick b{display:block;font-size:11.5px;color:#1f3b5c}
+.slot-pick span{display:block;font-size:10px;color:#6c8299}
+
+.product{margin-top:14px;padding:12px;text-align:left;background:rgba(9,24,42,.72);border:2px solid var(--line)}
+.product__head{display:flex;align-items:center;gap:9px;margin-bottom:8px;flex-wrap:wrap}
+.product__head img{width:34px;height:34px;object-fit:contain}
+.product__head b{font-size:13.5px;color:var(--gold)}
+.product__head span{font-size:11px;color:var(--dim)}
+.ptable{width:100%;border-collapse:collapse;font-size:11.5px}
+.ptable td{padding:4px 8px;border-top:1px solid rgba(29,61,99,.5)}
+.ptable td:first-child{color:var(--mist)}
+.ptable .rng{font-family:var(--mono);color:var(--fog);text-align:right}
+.ptable tr.head td{border-top:none;color:var(--dim);font-size:10.5px}
+.psum{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:11.5px}
+.psum .lbl{color:var(--dim)}
+.psum b{font-family:var(--mono);color:var(--gold);font-weight:400}
+.pickline{font-size:12px;color:var(--mist);margin-top:6px}
+.pickline b{color:var(--gold)}
+
+.drawlog{max-height:260px;overflow:auto}
+.dlrow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(29,61,99,.5);font-size:11.5px}
+.dlrow:last-child{border-bottom:none}
+.dlrow__no{font-family:var(--mono);color:var(--dim);width:38px;flex-shrink:0}
+.dlrow__tags{display:flex;gap:4px;flex-wrap:wrap;flex:1;min-width:0}
+.pill{
+  display:inline-block;padding:1px 6px;font-size:10.5px;border:1px solid var(--line-2);color:var(--mist);
+}
+.pill--t3{border-color:rgba(255,234,0,.55);color:var(--t3)}
+.pill--t4{border-color:rgba(255,153,0,.6);color:var(--t4)}
+.pill--t2{border-color:rgba(208,87,195,.55);color:var(--t2)}
+.pill--t1{border-color:rgba(46,146,248,.55);color:var(--t1)}
+.pill--none{color:var(--dim)}
+.pill--forced{color:var(--ok);border-color:rgba(159,230,194,.5)}
+
+.mile{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.mile__bar{flex:1;height:8px;background:rgba(255,255,255,.08);position:relative;overflow:hidden}
+.mile__bar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#ffce4a,#fff3cf)}
+.mile__txt{font-size:11px;font-family:var(--mono);color:var(--mist);width:92px;text-align:right;flex-shrink:0}
+
+dialog{
+  width:min(620px,94vw);padding:0;border:2px solid rgba(255,221,149,.45);
+  background:linear-gradient(180deg,#102a4a,#0b1e35);color:var(--fog);
+}
+dialog::backdrop{background:rgba(4,10,18,.76)}
+.dlg__head{display:flex;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
+.dlg__head h3{margin:0;font-size:14px;color:var(--gold);letter-spacing:.06em}
+.dlg__x{margin-left:auto;background:transparent;border:2px solid var(--line-2);color:var(--mist);
+  width:28px;height:28px;cursor:pointer;font-family:inherit;font-size:15px;line-height:1}
+.dlg__x:hover{color:var(--gold);border-color:rgba(255,221,149,.5)}
+.dlg__body{padding:14px 16px 18px;max-height:76vh;overflow:auto}
+.cand-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.cand{
+  padding:10px;text-align:left;cursor:pointer;font-family:inherit;
+  background:rgba(9,24,42,.8);border:2px solid var(--line);color:var(--mist);font-size:12px;
+}
+.cand:hover{border-color:rgba(255,221,149,.5);color:var(--gold)}
+.cand b{display:block;color:var(--fog);margin-bottom:2px;font-size:12.5px}
+.cand span{color:var(--dim);font-family:var(--mono);font-size:11px}
+.cand.is-on{border-color:var(--gold);background:rgba(255,221,149,.1)}
+
+.empty{padding:26px 0;text-align:center;font-size:12.5px;color:var(--dim)}
+.foot{margin-top:20px;padding-top:14px;border-top:2px solid var(--line);
+  display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;
+  font-size:11.5px;color:var(--dim);line-height:1.9}
+.foot a{color:var(--mist);text-decoration:none;border-bottom:1px dashed rgba(189,218,241,.3)}
+.foot a:hover{color:var(--gold);border-bottom-color:var(--gold)}
+
+.toast{
+  position:fixed;left:50%;bottom:22px;transform:translate(-50%,10px);
+  padding:6px 14px;font-size:12px;color:var(--gold);
+  background:rgba(16,41,74,.94);border:2px solid var(--gold);
+  opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:90;
+}
+.toast.is-on{opacity:1;transform:translate(-50%,0)}
+
+@media(max-width:640px){
+  .topbar__right{display:none}
+  .booklist{position:static;max-height:none}
+  .booklist__body{max-height:200px}
+  .slotbox2{width:124px}
+  .slotbox2__orb{width:76px;height:76px;font-size:26px}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="home" href="../index.html" title="返回大厅" aria-label="返回大厅">
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+    大厅
+  </a>
+  <div class="topbar__brand">
+    <b>XINFA</b>
+    <span>/ 衍心模拟器</span>
+  </div>
+  <div class="topbar__right">CY · XINFA SIMULATOR</div>
+</header>
+
+<main class="shell">
+
+  <nav class="tabs" id="tabs">
+    <button type="button" class="tab is-on" data-pane="map">研习星图</button>
+    <button type="button" class="tab" data-pane="draw">衍心模拟 <span class="badge" id="drawCount">0</span></button>
+    <div class="tabs__right" id="saveState">进度已保存</div>
+  </nav>
+
+  <!-- ================= 研习星图 ================= -->
+  <section class="pane is-on" id="pane-map">
+    <div class="star-layout">
+
+      <aside class="booklist">
+        <div class="booklist__head">
+          <input id="q" type="search" placeholder="搜心法名…" autocomplete="off" aria-label="搜索心法" />
+        </div>
+        <div class="booklist__body" id="books"></div>
+      </aside>
+
+      <div class="stage">
+        <div class="stage__head">
+          <h2 id="bookName">—</h2>
+          <span class="stage__sub" id="bookSub"></span>
+          <div class="stage__right">
+            <div class="stage__nav">
+              <button id="prevL" type="button" aria-label="上一层">‹</button>
+              <b id="layerNo">1 / 9</b>
+              <button id="nextL" type="button" aria-label="下一层">›</button>
+            </div>
+          </div>
+        </div>
+        <div class="mapwrap">
+          <svg id="map" viewBox="0 0 600 500" role="img" aria-label="衍心研习星图"></svg>
+          <div class="tip" id="mapTip"></div>
+        </div>
+      </div>
+
+      <div class="side">
+        <div class="sidecard">
+          <div class="sidecard__head"><h3>消耗汇总</h3><span id="pickMeta">0 孔</span></div>
+          <div class="sidecard__body">
+            <div class="power">
+              <div class="power__label">研习功力（估算）</div>
+              <div class="power__val" id="powerVal">0</div>
+              <div class="power__delta" id="powerDelta"></div>
+            </div>
+            <div class="kv"><span>金币</span><b class="hl" id="sumMoney">0</b></div>
+            <div id="sumItems"></div>
+          </div>
+        </div>
+        <div class="sidecard">
+          <div class="sidecard__head"><h3>本层进度</h3><span id="layerMeta">0 / 17</span></div>
+          <div class="sidecard__body">
+            <div class="mile">
+              <div class="mile__bar"><i id="layerBar" style="width:0"></i></div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button class="dbtn" id="btnLayerAll" type="button" style="min-width:0;padding:7px 12px;font-size:12px">全选本层</button>
+              <button class="dbtn" id="btnLayerClear" type="button" style="min-width:0;padding:7px 12px;font-size:12px">清除本层</button>
+              <button class="dbtn" id="btnBookClear" type="button" style="min-width:0;padding:7px 12px;font-size:12px">清空本心法</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ================= 衍心模拟 ================= -->
+  <section class="pane" id="pane-draw">
+    <div class="wxfx-layout">
+      <!-- 左：保底 + 里程碑 -->
+      <aside class="wxfx-side">
+        <div class="sidecard">
+          <div class="sidecard__head"><h3 id="pityTitle">绝品保底</h3></div>
+          <div class="sidecard__body" id="pityBody"></div>
+        </div>
+        <div class="sidecard">
+          <div class="sidecard__head"><h3>衍心奖励</h3><span id="mileQ">—</span></div>
+          <div class="sidecard__body" id="mileBody"></div>
+        </div>
+      </aside>
+
+      <!-- 中：衍心台 -->
+      <div class="stage wxfx-center">
+        <div class="stage__head">
+          <h2>无象衍心</h2>
+          <span class="stage__sub" id="dBookSub">选择心法与衍心卷</span>
+          <div class="stage__right">
+            <button class="dbtn" id="btnResetDraw" type="button" style="min-width:0;padding:6px 12px;font-size:12px">重置模拟</button>
+          </div>
+        </div>
+        <div class="draw-stage wxfx-stage">
+          <div class="wx-hero"><h3>无象衍心</h3><p id="drawTitle">选择心法与衍心卷</p></div>
+          <div class="wx-orbit">
+            <div class="wx-node" id="slotBook" tabindex="0" role="button" aria-label="选择心法">
+              <div class="wx-node__ring"><img id="imgSlotBook" alt="" /></div>
+              <div class="wx-node__label" id="labelSlotBook">选择心法</div>
+              <span class="wx-node__plus" id="plusBook">+</span>
+            </div>
+            <div class="wx-node" id="slotJuan" tabindex="0" role="button" aria-label="选择衍心卷">
+              <div class="wx-node__ring"><img id="imgSlotJuan" alt="" /></div>
+              <div class="wx-node__label" id="labelSlotJuan">衍心卷</div>
+              <span class="wx-node__plus" id="plusJuan">+</span>
+            </div>
+          </div>
+          <div class="draw-btns">
+            <button class="dbtn" id="btnDraw1" type="button">衍心一次</button>
+            <button class="dbtn dbtn--gold" id="btnDraw5" type="button">衍心五次</button>
+            <button class="dbtn" id="btnAddTickets" type="button" style="min-width:0;padding:11px 14px">补券 +10</button>
+          </div>
+          <p class="draw-note">持有 <b id="ticketCnt" style="color:var(--gold)">0</b> 张 <b id="ticketName">绝品·衍心卷</b> · 每次衍心消耗 1 张（衍心卷不限量，仅记录消耗）。</p>
+        </div>
+      </div>
+
+      <!-- 右：产物详情（对齐原站右侧属性面板） -->
+      <aside class="wxfx-right">
+        <div class="sidecard">
+          <div class="sidecard__head"><h3 id="pvTitle">产物详情</h3><span id="pvCount"></span></div>
+          <div class="sidecard__body" id="productBox"><div class="empty">先选心法</div></div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- 心法库 -->
+    <div class="panel" style="margin-top:14px">
+      <div class="panel__head">
+        <h2>心法库</h2><i></i>
+        <span style="font-size:11px;color:var(--dim)" id="libMeta">0 本</span>
+        <button class="dbtn" id="btnDismantle" type="button" style="min-width:0;padding:5px 10px;font-size:11.5px;margin-left:8px">批量分解</button>
+      </div>
+      <div class="panel__body">
+        <div class="lib" id="libBox"><div class="empty">还没有衍心产物</div></div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:14px">
+      <div class="panel__head"><h2>衍心记录</h2><i></i><span style="font-size:11px;color:var(--dim)" id="logMeta"></span></div>
+      <div class="panel__body">
+        <div class="drawlog" id="drawLog"><div class="empty">还没有记录</div></div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div>
+      共 <b id="cntBooks">—</b> 本心法 · <b id="cntNodes">—</b> 个研习孔位。<br />
+      研习消耗与孔位坐标来自游戏数据；衍心概率与保底按公示规则还原，纯本地计算。
+    </div>
+    <div><a href="../index.html">← 返回大厅</a></div>
+  </footer>
+
+</main>
+
+<dialog id="dlg">
+  <div class="dlg__head">
+    <h3 id="dlgTitle">详情</h3>
+    <button class="dlg__x" id="dlgX" type="button" aria-label="关闭">×</button>
+  </div>
+  <div class="dlg__body" id="dlgBody"></div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var LS_MAP = 'cy:xinfa2:map';
+  var LS_DRAW = 'cy:xinfa2:draw';
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var esc = function (s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  };
+  var fmt = function (n) { return (n == null || !isFinite(n)) ? '—' : Number(n).toLocaleString('en-US'); };
+  function wan(n) {
+    if (n >= 1e8) return (n / 1e8).toFixed(2) + ' 亿';
+    if (n >= 1e4) return (n / 1e4).toFixed(n >= 1e6 ? 0 : 1) + ' 万';
+    return String(n);
+  }
+
+  var toastEl = $('#toast'), toastTimer = null;
+  function toast(m) {
+    toastEl.textContent = m; toastEl.classList.add('is-on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('is-on'); }, 1800);
+  }
+
+  // ===== 规则常量（与游戏公示一致）=====
+  var TIERS = ['未领悟', '初', '进', '深', '镇'];
+  var TCOL = ['#98a4b4', '#2e92f8', '#d057c3', '#ffea00', '#ff9900'];
+  var THRESHOLDS = { 1: { 2: 80, 3: 500 }, 2: { 2: 25, 3: 200, 4: 1000 } };
+  var PROB = {
+    1: { ning: [.64, .2605, .0797, .0198], cheng: [.8929, .0854, .0191, .0026] },
+    2: { ning: [.5, .3407, .1197, .0298, .0098], cheng: [.73, .1995, .062, .0073, .0012] }
+  };
+  var RATES = {
+    1: { ning: { 1: [.3458, .26, 25], 2: [.0106, .08, 25], 3: [.0036, .02, 25] },
+         cheng: { 1: [.09715, .0855, 40], 2: [.00284, .0125, 40], 3: [.00001, .002, 250] } },
+    2: { ning: { 1: [.468, .34, 25], 2: [.02753, .12, 25], 3: [.00413, .03, 25], 4: [.00034, .01, 25] },
+         cheng: { 1: [.24688, .20, 15], 2: [.00303, .04, 15], 3: [.00006, .005, 100], 4: [.00003, .001, 500] } }
+  };
+  var MATS = { 151301: '研习·观', 151302: '研习·明', 151303: '研习·彻' };
+  var MILESTONE = { 1: 1500, 2: 500 };
+  var POWER_TOTAL = { 1: 6303, 2: 9313 };   // 公示总功力
+  var NODE_TOTAL = 153;
+
+  var D = null, BOOKS = {}, training = {}, SRC = {};
+  var curBook = null, curLayer = 1, drawBook = null, selectedInv = null;
+  var pickMap = {};        // "bookId:layer:idx" -> 1
+  var drawState = null;
+
+  // ===== 存取 =====
+  function loadMap() {
+    try { var o = JSON.parse(localStorage.getItem(LS_MAP) || '{}'); if (o && typeof o === 'object') pickMap = o; } catch (e) {}
+  }
+  function saveMap() { try { localStorage.setItem(LS_MAP, JSON.stringify(pickMap)); } catch (e) {} }
+  function loadDraw() {
+    var base = freshDraw(), o = null;
+    try { o = JSON.parse(localStorage.getItem(LS_DRAW) || 'null'); } catch (e) { o = null; }
+    if (o && typeof o === 'object') {
+      base.book = o.book || null;
+      base.last = o.last || null;
+      base.juan = Number(o.juan) || 1;
+      base.tickets = (o.tickets == null) ? 46 : (Number(o.tickets) || 0);
+      base.log = Array.isArray(o.log) ? o.log.slice(0, 120) : [];
+      base.inv = Array.isArray(o.inv) ? o.inv.slice(0, 60) : [];
+      base.invSeq = Number(o.invSeq) || base.inv.length;
+      if (o.groups && typeof o.groups === 'object') {
+        [1, 2].forEach(function (q) {
+          var src = o.groups[q] || o.groups[String(q)] || {}, dst = base.groups[q];
+          dst.total = Number(src.total) || 0;
+          dst.claimed = Number(src.claimed) || 0;
+          dst.mileClaimed = Number(src.mileClaimed) || 0;
+          if (src.pity && typeof src.pity === 'object') {
+            Object.keys(dst.pity).forEach(function (t) { dst.pity[t] = Number(src.pity[t]) || 0; });
+          }
+        });
+      }
+    }
+    drawState = base;
+  }
+  function saveDraw() { try { localStorage.setItem(LS_DRAW, JSON.stringify(drawState)); } catch (e) {} }
+
+  function freshDraw() {
+    return {
+      book: null,                 // 当前选中要衍心的心法 id
+      juan: 1,                    // 当前衍心卷品质：1 绝品 / 2 镇派
+      groups: { 1: { total: 0, pity: { 2: 0, 3: 0 }, claimed: 0, mileClaimed: 0 },
+                2: { total: 0, pity: { 2: 0, 3: 0, 4: 0 }, claimed: 0, mileClaimed: 0 } },
+      last: null, log: [], tickets: 46,
+      inv: [],                    // 心法库：衍心产物
+      invSeq: 0
+    };
+  }
+
+  // ===== 研习星图 =====
+  function nodesOf(bookId, layer) {
+    var t = training[bookId];
+    return t ? (t[String(layer)] || []) : [];
+  }
+  function kOf(layer, idx) { return curBook + ':' + layer + ':' + idx; }
+
+  function renderBooks(target, activeId, onClick) {
+    var k = ($('#q').value || '').trim().toLowerCase();
+    var list = D.books.filter(function (b) { return !k || b.name.toLowerCase().indexOf(k) >= 0; });
+    var box = $(target);
+    if (!list.length) { box.innerHTML = '<div class="empty" style="padding:16px 0;font-size:12px">没有匹配的心法</div>'; return; }
+    box.innerHTML = list.map(function (b) {
+      return '<button class="bk' + (b.id === activeId ? ' is-on' : '') + '" type="button" data-id="' + b.id + '">' +
+        '<img src="./img/xinfa/' + esc(b.icon) + '" alt="" width="24" height="24" loading="lazy" onerror="this.style.visibility=\'hidden\'" />' +
+        '<span>' + esc(b.name) + '</span>' +
+        '<i class="bk__q' + (b.q === 2 ? ' p' : '') + '">' + (b.q === 2 ? '镇' : '绝') + '</i>' +
+      '</button>';
+    }).join('');
+    $$(target + ' .bk').forEach(function (el) {
+      el.addEventListener('click', function () { onClick(el.dataset.id); });
+    });
+  }
+
+  // 星图绘制
+  var VBW = 600, VBH = 500;
+  function renderMap() {
+    var nodes = nodesOf(curBook, curLayer);
+    var svg = $('#map');
+    if (!nodes.length) { svg.innerHTML = '<text x="300" y="250" text-anchor="middle" fill="#7f9ab8" font-size="13">这层没有孔位数据</text>'; return; }
+
+    // 原始坐标范围 x 155~445, y 115~390 → 映射到画布
+    var x0 = 130, x1 = 470, y0 = 90, y1 = 420;
+    var mx = function (x) { return (x - x0) / (x1 - x0) * (VBW - 130) + 65; };
+    var my = function (y) { return (y - y0) / (y1 - y0) * (VBH - 120) + 70; };
+
+    var parts = [];
+    // 三区背景带
+    var rows = [0, 1, 2], rowNames = ['立身', '应势', '见微'];
+    rows.forEach(function (r) {
+      var ys = nodes.filter(function (n) { return n[1] === r; }).map(function (n) { return my(n[7]); });
+      if (!ys.length) return;
+      var top = Math.min.apply(null, ys) - 34, bot = Math.max.apply(null, ys) + 30;
+      parts.push('<rect x="20" y="' + top + '" width="' + (VBW - 40) + '" height="' + (bot - top) +
+        '" fill="rgba(255,255,255,0.018)" stroke="rgba(29,61,99,.5)" stroke-width="1"/>');
+      parts.push('<text class="rowband" x="32" y="' + (top + 18) + '">' + rowNames[r] + '</text>');
+    });
+
+    // 连线：同区相邻孔位
+    var byRow = { 0: [], 1: [], 2: [] };
+    nodes.forEach(function (n) { (byRow[n[1]] = byRow[n[1]] || []).push(n); });
+    Object.keys(byRow).forEach(function (r) {
+      var arr = byRow[r].slice().sort(function (a, b) { return a[6] - b[6]; });
+      for (var i = 0; i < arr.length - 1; i++) {
+        parts.push('<line x1="' + mx(arr[i][6]) + '" y1="' + my(arr[i][7]) + '" x2="' + mx(arr[i + 1][6]) + '" y2="' + my(arr[i + 1][7]) +
+          '" stroke="rgba(35,73,111,.85)" stroke-width="1.6"/>');
+      }
+    });
+
+    // 中心环
+    parts.push('<circle cx="' + (VBW / 2) + '" cy="' + (VBH / 2) + '" r="150" fill="none" stroke="rgba(255,221,149,.07)" stroke-width="1"/>');
+    parts.push('<circle cx="' + (VBW / 2) + '" cy="' + (VBH / 2) + '" r="96" fill="none" stroke="rgba(255,221,149,.05)" stroke-width="1"/>');
+
+    // 节点
+    nodes.forEach(function (n) {
+      var idx = n[0], on = !!pickMap[kOf(curLayer, idx)];
+      var cx = mx(n[6]), cy = my(n[7]);
+      var col = on ? '#ffdd95' : '#23496f';
+      parts.push('<g class="node' + (on ? ' is-on' : '') + '" data-i="' + idx + '" tabindex="0" role="button" aria-label="' + esc(n[3]) + '">');
+      if (on) parts.push('<circle class="glow" cx="' + cx + '" cy="' + cy + '" r="26" fill="rgba(255,221,149,.13)"/>');
+      parts.push('<circle class="ring" cx="' + cx + '" cy="' + cy + '" r="20" fill="' + (on ? 'rgba(107,83,32,.85)' : 'rgba(9,24,42,.92)') +
+        '" stroke="' + col + '" stroke-width="2"/>');
+      parts.push('<text x="' + cx + '" y="' + (cy + 5) + '" text-anchor="middle" font-size="13" fill="' +
+        (on ? '#ffdd95' : '#bddaf1') + '" font-weight="' + (on ? 700 : 400) + '">' + esc(n[2]) + '</text>');
+      parts.push('<circle class="hit" cx="' + cx + '" cy="' + cy + '" r="24"/>');
+      parts.push('</g>');
+    });
+
+    svg.innerHTML = parts.join('');
+
+    // 交互
+    $$('#map .node').forEach(function (g) {
+      var idx = Number(g.dataset.i);
+      g.addEventListener('click', function () { toggleNode(idx); });
+      g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleNode(idx); } });
+      g.addEventListener('mouseenter', function (e) { showNodeTip(idx, e); });
+      g.addEventListener('mousemove', function (e) { moveTip(e); });
+      g.addEventListener('mouseleave', hideTip);
+    });
+
+    $('#layerNo').textContent = curLayer + ' / 9';
+    $('#prevL').disabled = curLayer <= 1;
+    $('#nextL').disabled = curLayer >= 9;
+    updateSide();
+  }
+
+  function nodeByIndex(idx) {
+    return nodesOf(curBook, curLayer).filter(function (n) { return n[0] === idx; })[0];
+  }
+
+  function toggleNode(idx) {
+    var k = kOf(curLayer, idx);
+    if (pickMap[k]) delete pickMap[k]; else pickMap[k] = 1;
+    saveMap();
+    renderMap();
+    flashSaved();
+  }
+
+  var tipEl = $('#mapTip');
+  function showNodeTip(idx, ev) {
+    var n = nodeByIndex(idx); if (!n) return;
+    var items = n[5].map(function (p) { return (MATS[p[0]] || p[0]) + ' ×' + p[1]; }).join('<br>');
+    tipEl.innerHTML = '<b>' + esc(n[3]) + '</b>' +
+      '<div class="tt">第 ' + curLayer + ' 层 · ' + ['立身', '应势', '见微'][n[1]] + '</div>' +
+      '<div style="margin-top:5px">金币 ' + wan(n[4]) + '</div>' +
+      (items ? '<div style="margin-top:2px">' + items + '</div>' : '') +
+      '<div class="tt" style="margin-top:5px">' + (pickMap[kOf(curLayer, idx)] ? '已选 · 点击取消' : '点击选中') + '</div>';
+    tipEl.style.opacity = 1;
+    moveTip(ev);
+  }
+  function moveTip(ev) {
+    var wrap = $('.mapwrap').getBoundingClientRect();
+    var x = ev.clientX - wrap.left + 14, y = ev.clientY - wrap.top + 14;
+    if (x + 240 > wrap.width) x = ev.clientX - wrap.left - 246;
+    tipEl.style.left = x + 'px';
+    tipEl.style.top = y + 'px';
+  }
+  function hideTip() { tipEl.style.opacity = 0; }
+
+  function updateSide() {
+    var b = BOOKS[curBook];
+    $('#bookName').textContent = b ? b.name : '—';
+    var nodes = nodesOf(curBook, curLayer);
+    $('#bookSub').textContent = (b ? (b.q === 2 ? '镇派' : '绝品') : '') + ' · 第 ' + curLayer + ' 层 · ' + nodes.length + ' 孔';
+
+    // 本心法全部已选
+    var cnt = 0, money = 0, mats = {};
+    for (var L = 1; L <= 9; L++) {
+      nodesOf(curBook, L).forEach(function (n) {
+        if (!pickMap[kOf(L, n[0])]) return;
+        cnt++; money += n[4];
+        n[5].forEach(function (p) { mats[p[0]] = (mats[p[0]] || 0) + p[1]; });
+      });
+    }
+    var lcnt = nodes.filter(function (n) { return pickMap[kOf(curLayer, n[0])]; }).length;
+
+    $('#pickMeta').textContent = cnt + ' 孔';
+    $('#sumMoney').textContent = wan(money);
+    $('#sumItems').innerHTML = Object.keys(mats).length
+      ? Object.keys(mats).map(function (m) {
+          return '<div class="kv"><span>' + esc(MATS[m] || m) + '</span><b>' + fmt(mats[m]) + '</b></div>';
+        }).join('')
+      : '<div class="kv"><span>研习材料</span><b>—</b></div>';
+
+    // 功力估算：总功力 / 总孔数 * 已选孔数
+    var totalPower = (b && POWER_TOTAL[b.q]) || 0;
+    var est = Math.round(totalPower / NODE_TOTAL * cnt);
+    $('#powerVal').innerHTML = fmt(est) + '<small> / ' + fmt(totalPower) + '</small>';
+    $('#powerDelta').textContent = cnt ? '已研习 ' + cnt + ' / ' + NODE_TOTAL + ' 孔' : '';
+
+    $('#layerMeta').textContent = lcnt + ' / ' + nodes.length;
+    $('#layerBar').style.width = nodes.length ? (lcnt / nodes.length * 100) + '%' : '0';
+  }
+
+  var savedTimer = null;
+  function flashSaved() {
+    $('#saveState').textContent = '已保存';
+    clearTimeout(savedTimer);
+    savedTimer = setTimeout(function () { $('#saveState').textContent = '进度已保存'; }, 1200);
+  }
+
+  // ===== 衍心抽卡 =====
+  function tierRate(q, kind, tier, step) {
+    var r = RATES[q][kind][tier];
+    if (!r) return 0;
+    if (step >= r[2]) return r[1];
+    var span = Math.max(1, r[2] - 1);
+    return r[0] + (r[1] - r[0]) * (Math.max(0, step - 1) / span);
+  }
+  function sampleTier(q, kind, step) {
+    var roll = Math.random(), acc = 0;
+    var top = q === 1 ? 3 : 4;
+    for (var t = 1; t <= top; t++) {
+      acc += tierRate(q, kind, t, step);
+      if (roll < acc) return t;
+    }
+    return 0;
+  }
+  function rollOrdinary(q) {
+    var g = drawState.groups[q], pity = g.pity;
+    Object.keys(pity).forEach(function (t) { pity[t]++; });
+    var step = g.total + 1;
+    var ning = sampleTier(q, 'ning', step);
+    var rawCheng = sampleTier(q, 'cheng', step);
+    var cheng = rawCheng, forced = false, target = 0;
+    Object.keys(pity).forEach(function (t) {
+      var tt = Number(t);
+      if (pity[t] >= THRESHOLDS[q][t] && tt > target) target = tt;
+    });
+    if (target && cheng === 0) { cheng = target; forced = true; }
+    if (pity[cheng] !== undefined) pity[cheng] = 0;
+    g.total++;
+    return { ning: ning, cheng: cheng, rawCheng: rawCheng, forced: forced };
+  }
+
+  // 凝心词条池（品质 q：1 绝品→3302，2 镇派→3402；tier4 镇派独有）
+  function poolFor(q, tier) {
+    if (!tier) return [];
+    var k = q === 1 ? '3302' : '3402';
+    return (D.pools[k] && D.pools[k][String(tier)]) || [];
+  }
+  function shuffleTake(list, n) {
+    var a = list.slice(), i, j, t;
+    for (i = 0; i < n && i < a.length; i++) {
+      j = i + Math.floor(Math.random() * (a.length - i));
+      t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a.slice(0, n);
+  }
+  // 词条在指定心法/档位下的数值
+  function ningVal(bookId, tier, key) {
+    var t = D.ningValues && D.ningValues[String(bookId)];
+    if (!t) return '';
+    var v = t[String(tier)];
+    return (v && v[key]) || '';
+  }
+
+  function doDraw(count) {
+    if (!drawBook) { toast('先选一本心法'); return; }
+    if (drawState.juan !== BOOKS[drawBook].q) { toast('衍心卷品质与心法品级不一致'); return; }
+    if (drawState.tickets < count) { toast('衍心卷不足（还剩 ' + drawState.tickets + ' 张），可点「补券」继续模拟'); return; }
+    var b = BOOKS[drawBook], q = b.q;
+    var g = drawState.groups[q];
+    var out = [];
+    for (var i = 0; i < count; i++) {
+      var r = rollOrdinary(q);
+      var pool = poolFor(q, r.ning);
+      // 5 选 1：取 5 个不同词条，带该档实际数值
+      var cands = r.ning ? shuffleTake(pool, 5).map(function (a) {
+        return { id: a.id, key: a.key, name: a.name, val: ningVal(drawBook, r.ning, a.key) };
+      }) : [];
+      var item = {
+        ning: r.ning, cheng: r.cheng, forced: r.forced, cands: cands,
+        no: g.total, picked: null, chengSrc: null, book: drawBook, juan: q
+      };
+      out.push(item);
+      drawState.log.unshift(item);
+    }
+    if (drawState.log.length > 120) drawState.log.length = 120;
+    drawState.tickets -= count;
+    drawState.last = out[out.length - 1];
+    saveDraw();
+    afterDraw();
+    renderDraw();
+    toast(count === 5 ? '五次衍心完成，消耗 5 张' : '衍心完成，消耗 1 张');
+  }
+
+  function tierPill(t, prefix) {
+    if (!t) return '<span class="pill pill--none">' + prefix + ' 无</span>';
+    return '<span class="pill pill--t' + t + '">' + prefix + ' ' + TIERS[t] + '</span>';
+  }
+
+  // ===== 心法库产物 =====
+  function invById(id) {
+    for (var i = 0; i < drawState.inv.length; i++) if (drawState.inv[i].id === id) return drawState.inv[i];
+    return null;
+  }
+  function selInv() {
+    if (selectedInv && invById(selectedInv)) return invById(selectedInv);
+    return drawState.inv.length ? drawState.inv[drawState.inv.length - 1] : null;
+  }
+  // 总功力 = 原功力 + 升级增量 + 研习 + 凝心 + 承武
+  function powerBreak(it) {
+    var b = BOOKS[it.book];
+    var ning = (b.ningPower && it.ningTier) ? (b.ningPower[it.ningTier] || 0) : 0;
+    var cheng = (b.chengPower && it.chengTier) ? (b.chengPower[it.chengTier] || 0) : 0;
+    var base = b.originalPower || 0;
+    var up = b.upgradeGain || 0;
+    return {
+      base: base, upgrade: up, train: it.train || 0, ning: ning, cheng: cheng,
+      total: base + up + ning + cheng + (it.train || 0)
+    };
+  }
+
+  function renderInv() {
+    var box = $('#libBox');
+    var inv = drawState ? drawState.inv : [];
+    $('#libMeta').textContent = inv.length + ' 本 · 当前持有 ' + inv.length + ' 本';
+    if (!inv.length) { box.innerHTML = '<div class="empty">还没有衍心产物，点「衍心一次」开始</div>'; return; }
+    var cur = selInv();
+    box.innerHTML = inv.slice().reverse().map(function (it) {
+      var b = BOOKS[it.book];
+      var pb = powerBreak(it);
+      var dots = [1, 2, 3, 4].map(function (t) {
+        var on = (it.ningTier === t) || (it.chengTier === t);
+        return '<i class="' + (on ? 'on' : '') + '"></i>';
+      }).join('');
+      return '<div class="libcard' + (cur && cur.id === it.id ? ' is-on' : '') + '" data-inv="' + it.id + '">' +
+        (it.isNew ? '<span class="libcard__new"></span>' : '') +
+        '<div class="libcard__top">' +
+          '<img src="./img/xinfa/' + esc(b.icon) + '" alt="" onerror="this.style.visibility=\'hidden\'" />' +
+          '<div class="libcard__t"><b>' + (b.q === 2 ? '镇派' : '绝品') + '·' + esc(b.name) + '</b>' +
+            '<span>已修习 · 已鉴定</span>' +
+            '<div class="libcard__dots">' + dots + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="libcard__powers">当前功力 <b style="color:var(--gold);font-family:var(--mono)">' + fmt(pb.total) + '</b><br />' +
+          '凝心 ' + (it.ningTier ? TIERS[it.ningTier] + (it.ningName ? '·' + esc(it.ningName) : '') : '无') + '<br />' +
+          '承武 ' + (it.chengTier ? TIERS[it.chengTier] + (it.chengName ? '·' + esc(it.chengName) : '') : '无') +
+        '</div>' +
+        '<div class="libcard__acts">' +
+          '<button type="button" data-act="study">研习</button>' +
+          '<button type="button" data-act="compare">对比</button>' +
+          '<button type="button" data-act="dismantle">分解</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+    $$('#libBox .libcard').forEach(function (card) {
+      card.addEventListener('click', function (e) {
+        var act = e.target.closest('[data-act]');
+        var id = Number(card.dataset.inv);
+        if (act) {
+          e.stopPropagation();
+          var it = invById(id);
+          if (act.dataset.act === 'dismantle') {
+            if (!confirm('分解「' + BOOKS[it.book].name + '」？不可恢复。')) return;
+            drawState.inv = drawState.inv.filter(function (x) { return x.id !== id; });
+            if (selectedInv === id) selectedInv = null;
+            saveDraw(); renderDraw(); toast('已分解');
+          } else if (act.dataset.act === 'study') {
+            selectedInv = id; saveDraw(); renderDraw();
+            toast('已在右侧选择该心法（研习页可继续点穴位）');
+          } else {
+            toast('对比：' + BOOKS[it.book].name + ' 当前 ' + fmt(powerBreak(it).total) + ' 功力');
+          }
+          return;
+        }
+        selectedInv = id; saveDraw(); renderDraw();
+      });
+    });
+  }
+
+  // ===== 主渲染 =====
+  function renderDraw() {
+    var b = drawBook ? BOOKS[drawBook] : null;
+    var q = b ? b.q : 1;
+    $('#drawCount').textContent = drawState ? drawState.log.length : 0;
+
+    // 中栏两个卡槽
+    if (b) {
+      $('#imgSlotBook').src = './img/xinfa/' + b.icon;
+      $('#labelSlotBook').textContent = (b.q === 2 ? '镇派' : '绝品') + '·' + b.name;
+      $('#dBookSub').textContent = '选择心法与衍心卷';
+    } else {
+      $('#imgSlotBook').removeAttribute('src');
+      $('#labelSlotBook').textContent = '选择心法';
+    }
+    var jn = drawState ? (drawState.juan || 1) : 1;
+    $('#labelSlotJuan').textContent = (jn === 2 ? '镇派' : '绝品') + '·衍心卷';
+    $('#ticketName').textContent = (jn === 2 ? '镇派' : '绝品') + '·衍心卷';
+    $('#imgSlotJuan').src = './img/xinfa/book-' + (jn === 2 ? '523' : '510') + '.png';
+
+    if (drawState) $('#ticketCnt').textContent = drawState.tickets;
+    $('#btnDraw1').disabled = !drawState || drawState.tickets < 1;
+    $('#btnDraw5').disabled = !drawState || drawState.tickets < 5;
+    $('#drawTitle').textContent = b ? ('第 ' + (drawState.groups[q].total) + ' 次 · ' + b.name) : '选择心法开始衍心';
+
+    // 左：保底
+    var gt = THRESHOLDS[q];
+    $('#pityTitle').textContent = (q === 2 ? '镇派' : '绝品') + '保底';
+    $('#pityBody').innerHTML = drawState && b ? Object.keys(gt).map(function (t) {
+      var cur = drawState.groups[q].pity[t], lim = gt[t];
+      var pct = Math.min(100, cur / lim * 100);
+      return '<div style="margin-bottom:10px">' +
+        '<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--dim);margin-bottom:3px">' +
+          '<span>必出承武 · ' + TIERS[t] + '</span><span style="font-family:var(--mono);color:#bddaf1">' + cur + ' / ' + lim + '</span>' +
+        '</div>' +
+        '<div class="mile__bar" style="height:5px"><i style="width:' + pct + '%;background:linear-gradient(90deg,' + TCOL[t] + ',#ffdd95)"></i></div>' +
+      '</div>';
+    }).join('') + '<div class="kv"><span>累计衍心</span><b>' + fmt(drawState.groups[q].total) + ' 次</b></div>'
+      : '<div class="empty">选一本心法</div>';
+
+    // 左：里程碑奖励（原站「累计衍心 N 次可获得」逐档解锁）
+    renderMilestone(q);
+
+    // 右：产物详情
+    renderProduct();
+
+    // 心法库
+    renderInv();
+
+    // 日志
+    var log = drawState ? drawState.log : [];
+    if (!log.length) {
+      $('#drawLog').innerHTML = '<div class="empty">还没有记录</div>';
+      $('#logMeta').textContent = '';
+    } else {
+      $('#drawLog').innerHTML = log.map(function (x) {
+        return '<div class="dlrow">' +
+          '<span class="dlrow__no">#' + x.no + '</span>' +
+          '<span class="dlrow__tags">' + tierPill(x.ning, '凝心') + tierPill(x.cheng, '承武') +
+            (x.picked ? '<span class="pill">' + esc(x.picked.name) + '</span>' : '') +
+            (x.chengSrc && SRC[x.chengSrc] ? '<span class="pill">' + esc(SRC[x.chengSrc].name) + '</span>' : '') +
+            (x.forced ? '<span class="pill pill--forced">保底</span>' : '') +
+          '</span>' +
+        '</div>';
+      }).join('');
+      $('#logMeta').textContent = '共 ' + log.length + ' 次';
+    }
+  }
+
+  function renderMilestone(q) {
+    var g = drawState && drawState.groups[q];
+    var cfg = D.milestoneReward && D.milestoneReward[String(q)];
+    if (!g || !cfg) { $('#mileBody').innerHTML = '<div class="empty">—</div>'; $('#mileQ').textContent = '—'; return; }
+    var total = g.total;
+    $('#mileQ').textContent = '累计 ' + total + ' 次';
+    var html = '';
+    cfg.steps.forEach(function (s, i) {
+      var reached = total >= s.n;
+      var claimed = g.mileClaimed > i;
+      html += '<div class="mstep' + (reached ? ' is-ok' : '') + '">' +
+        '<div class="mstep__l"><span>' + s.n + ' 次</span>' +
+          '<em>' + esc(s.desc || (s.type + ' ×' + s.qty)) + '</em></div>' +
+        '<button class="dbtn" type="button" data-mile="' + i + '"' +
+          (reached && !claimed ? '' : ' disabled') + '>' + (claimed ? '已领取' : (reached ? '领取' : '尚未达到')) + '</button>' +
+      '</div>';
+    });
+    var rp = cfg.repeat;
+    var rpGot = Math.floor(total / rp.n);
+    html += '<div style="border-top:1px solid var(--line);margin-top:6px;padding-top:8px;font-size:11px;color:var(--dim);line-height:1.7">' +
+      '每 ' + fmt(rp.n) + ' 次可获得 ' + esc(rp.desc) + '<br />当前可领 <b style="color:var(--gold);font-family:var(--mono)">' + rpGot + '</b> 次</div>';
+    $('#mileBody').innerHTML = html;
+    $$('#mileBody [data-mile]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var i = Number(btn.dataset.mile);
+        var s = cfg.steps[i];
+        if (!s || total < s.n || g.mileClaimed > i) return;
+        g.mileClaimed = i + 1;
+        if (s.type === '残页') {
+          drawState.tickets += 0;
+          toast('已领取 ' + s.type + ' ×' + s.qty + '（残页可用于兑换衍心卷）');
+        } else {
+          toast('已领取 ' + s.type + '：' + (s.desc || ''));
+        }
+        saveDraw(); renderDraw();
+      });
+    });
+  }
+
+  // 右侧产物详情（对齐原站：功力 / 明细 / 属性区间 / 凝心 / 承武）
+  function renderProduct(override) {
+    var box = $('#productBox');
+    var it = override || selInv();
+    if (!it) {
+      $('#pvTitle').textContent = '产物详情';
+      $('#pvCount').textContent = '';
+      box.innerHTML = '<div class="empty">先衍心获得产物</div>';
+      return;
+    }
+    var b = BOOKS[it.book];
+    var pb = powerBreak(it);
+    $('#pvTitle').textContent = (b.q === 2 ? '镇派' : '绝品') + '·' + b.name;
+    $('#pvCount').textContent = '第 ' + it.seq + ' 本';
+
+    var pv = D.preview && D.preview[String(b.id)];
+    var html = '<div class="pv-power"><b>' + fmt(pb.base) + '</b><span class="to">›</span><b class="now">' + fmt(pb.total) + '</b></div>' +
+      '<div class="pv-sub">升级增量 +' + fmt(pb.upgrade) + ' 功力（不含凝心、承武与研习）</div>' +
+      '<div class="pv-break">' +
+        '<div><span>· 原心法</span><b>' + fmt(pb.base) + '</b></div>' +
+        '<div><span>· 升级增量</span><b>' + fmt(pb.upgrade) + '</b></div>' +
+        '<div><span>· 研习</span><b class="' + (pb.train ? '' : 'zero') + '">' + fmt(pb.train) + '</b></div>' +
+        '<div><span>· 凝心</span><b class="' + (pb.ning ? '' : 'zero') + '">' + fmt(pb.ning) + '</b></div>' +
+        '<div><span>· 承武</span><b class="' + (pb.cheng ? '' : 'zero') + '">' + fmt(pb.cheng) + '</b></div>' +
+      '</div>';
+
+    if (pv) {
+      html += '<div class="pv-attrs">' + pv.attrs.map(function (a) {
+        var maxed = it.train >= NODE_TOTAL;
+        return '<div class="r"><span>' + esc(a[0]) + '</span>' +
+          '<b class="' + (maxed ? 'on' : '') + '">' + esc(maxed ? a[2] : a[1]) + ' › ' + esc(a[2]) + '</b></div>';
+      }).join('') + '</div>';
+      html += '<div style="font-size:10.5px;color:var(--dim);margin-top:6px;line-height:1.6">' +
+        (it.train >= NODE_TOTAL ? '已研习满：显示满级属性' : '未研习：显示基础属性区间 › 满级上限') + '</div>';
+    }
+
+    // 凝心
+    html += '<div class="pv-ning"><h5>凝心 <em>额外领悟一条属性</em></h5>';
+    if (it.ningTier) {
+      if (it.ningName) {
+        html += '<div class="pv-choice is-on"><span>' + esc(it.ningName) + '</span><b>' + esc(it.ningVal || '') + '</b></div>';
+      } else {
+        html += '<div style="font-size:11px;color:var(--mist);margin-bottom:6px">已领悟 ' + TIERS[it.ningTier] + ' 档，待选择词条（' + (it.ningCands || []).length + ' 选 1）</div>';
+        html += '<button class="dbtn" id="btnPickNing" type="button" style="min-width:0;width:100%;padding:7px;font-size:11.5px">选择凝心词条</button>';
+      }
+    } else {
+      html += '<div style="font-size:11px;color:var(--dim)">未领悟</div>';
+    }
+    html += '</div>';
+
+    // 承武
+    html += '<div class="pv-ning"><h5>承武 <em>可承武心法技能</em></h5>';
+    if (it.chengTier) {
+      if (it.chengName) {
+        html += '<div class="pv-choice is-on"><span>' + esc(it.chengName) + '</span><b>' + Math.round((D.chengEff[String(it.chengTier)] || 0) * 100) + '%</b></div>';
+      } else {
+        html += '<div style="font-size:11px;color:var(--mist);margin-bottom:6px">已领悟 ' + TIERS[it.chengTier] + ' 档，待选择来源心法</div>' +
+          '<button class="dbtn" id="btnPickCheng" type="button" style="min-width:0;width:100%;padding:7px;font-size:11.5px">选择承武来源</button>';
+      }
+    } else {
+      html += '<div style="font-size:11px;color:var(--dim)">未领悟</div>';
+    }
+    html += '</div>';
+
+    box.innerHTML = html;
+    var pn = $('#btnPickNing'), pc = $('#btnPickCheng');
+    if (pn) pn.addEventListener('click', function () { openNingDlg(it); });
+    if (pc) pc.addEventListener('click', function () { openChengDlg(it); });
+  }
+
+  // ===== 凝心 5 选 1 弹窗 =====
+  function openNingDlg(it) {
+    var cands = it.ningCands || [];
+    if (!cands.length) { toast('没有候选词条'); return; }
+    var pick = -1;
+    var html = '<div style="text-align:center;font-size:11.5px;color:#4a6b8f;margin-bottom:14px">' +
+        '下列属性的功力与战力完全相同，请选择 1 条' +
+        '<div style="margin-top:6px;font-size:11px;color:#6c8299">随机 5 选 1 · 功力 ' + fmt((BOOKS[it.book].ningPower || [])[it.ningTier] || 0) +
+        ' / 战力 ' + Math.round(((BOOKS[it.book].chengPower || [])[it.ningTier] || 0) * 0.167) + '</div>' +
+      '</div>' +
+      '<div class="ning-grid">' + cands.map(function (c, i) {
+        return '<button type="button" class="ning-opt" data-ni="' + i + '"><i></i>' + esc(c.name) + (c.val ? '<b>' + esc(c.val) + '</b>' : '') + '</button>';
+      }).join('') + '</div>' +
+      '<div class="wxdlg-note">凝心属性确认选择后不可更改</div>' +
+      '<div class="wxdlg-acts"><button type="button" class="ok" id="ningOk" disabled>凝心</button></div>';
+    openDlgRaw('心法凝心', html, 'wxdlg');
+    $$('#dlgBody [data-ni]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        $$('#dlgBody [data-ni]').forEach(function (x) { x.classList.remove('is-on'); });
+        el.classList.add('is-on');
+        pick = Number(el.dataset.ni);
+        $('#ningOk').disabled = false;
+      });
+    });
+    $('#ningOk').addEventListener('click', function () {
+      if (pick < 0) return;
+      var c = cands[pick];
+      it.ningName = c.name; it.ningVal = c.val; it.ningCands = null;
+      saveDraw(); $('#dlg').close(); renderDraw();
+      toast('已确认凝心：' + c.name);
+    });
+  }
+
+  // ===== 承武来源弹窗 =====
+  function openChengDlg(it) {
+    var b = BOOKS[it.book];
+    var eff = D.chengEff[String(it.chengTier)] || 0;
+    var html = '<div style="font-size:11.5px;color:#4a6b8f;margin-bottom:12px">' +
+        '可承武心法（心法技能升空满级后可被承武）· 本次效能 <b style="color:#1f3b5c">' + Math.round(eff * 100) + '%</b>' +
+      '</div>' +
+      '<div class="cheng-grid">' + D.sources.map(function (s) {
+        var dis = s.name === b.name;   // 不能承武同一种心法
+        return '<button type="button" class="cheng-opt' + (dis ? ' dis' : '') + (it.chengName === s.name ? ' is-on' : '') + '" data-cs="' + s.id + '"' + (dis ? ' disabled' : '') + '>' +
+          '<img src="./img/xinfa/' + esc(s.icon) + '" alt="" onerror="this.style.visibility=\'hidden\'" />' +
+          '<b>' + esc(s.name) + '</b><span>' + (s.q >= 3 ? '镇派' : '绝品') + ' · +' + fmt(500) + '</span></button>';
+      }).join('') + '</div>' +
+      '<div class="wxdlg-note">承武后无法更换；同名技能仅生效最强的一个</div>' +
+      '<div class="wxdlg-acts"><button type="button" class="ok" id="chengOk" disabled>承武</button></div>';
+    openDlgRaw('心法承武', html, 'wxdlg');
+    var pickId = null;
+    $$('#dlgBody [data-cs]').forEach(function (el) {
+      if (el.disabled) return;
+      el.addEventListener('click', function () {
+        $$('#dlgBody [data-cs]').forEach(function (x) { x.classList.remove('is-on'); });
+        el.classList.add('is-on');
+        pickId = Number(el.dataset.cs);
+        $('#chengOk').disabled = false;
+      });
+    });
+    $('#chengOk').addEventListener('click', function () {
+      if (!pickId) return;
+      it.chengName = SRC[pickId].name; it.chengSrc = pickId;
+      saveDraw(); $('#dlg').close(); renderDraw();
+      toast('已确认承武：' + it.chengName);
+    });
+  }
+
+  function openDlg(title, html) {
+    $('#dlgTitle').textContent = title;
+    $('#dlgBody').innerHTML = html;
+    var d = $('#dlg');
+    if (!d.open) d.showModal();
+  }
+  // 原站米色风格弹窗
+  function openDlgRaw(title, html, cls) {
+    $('#dlgTitle').textContent = title;
+    $('#dlgBody').innerHTML = html;
+    var d = $('#dlg');
+    d.classList.toggle('wxdlg', cls === 'wxdlg');
+    if (!d.open) d.showModal();
+  }
+  $('#dlgX').addEventListener('click', function () { $('#dlg').close(); });
+  $('#dlg').addEventListener('click', function (e) { if (e.target === this) this.close(); });
+
+  // ===== 卡槽选择：心法 / 衍心卷 =====
+  function openBookPick() {
+    var html = '<div class="dx-note" style="font-size:11.5px;color:#4a6b8f;margin-bottom:10px">选择要衍心的心法（衍心卷品质需与心法一致）</div>' +
+      '<div class="slot-pick">' + D.books.map(function (b) {
+        return '<button type="button" data-pb="' + b.id + '"' + (drawBook === b.id ? ' class="is-on"' : '') + '>' +
+          '<img src="./img/xinfa/' + esc(b.icon) + '" alt="" onerror="this.style.visibility=\'hidden\'" />' +
+          '<b>' + esc(b.name) + '</b><span>' + (b.q === 2 ? '镇派' : '绝品') + '</span></button>';
+      }).join('') + '</div>';
+    openDlgRaw('选择心法', html, 'wxdlg');
+    $$('#dlgBody [data-pb]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var id = Number(el.dataset.pb);
+        drawBook = id;
+        drawState.book = id;
+        drawState.juan = BOOKS[id].q;   // 卷品质跟随心法
+        saveDraw(); $('#dlg').close(); renderDraw();
+        toast('已选：' + BOOKS[id].name);
+      });
+    });
+  }
+  function openJuanPick() {
+    var html = '<div style="font-size:11.5px;color:#4a6b8f;margin-bottom:10px">衍心卷不限量，仅记录消耗抽数；卷品质需与心法一致</div>' +
+      '<div class="slot-pick">' +
+        '<button type="button" data-pj="1"' + (drawState.juan === 1 ? ' class="is-on"' : '') + '>' +
+          '<img src="./img/xinfa/book-510.png" alt="" /><b>绝品·衍心卷</b><span>40 绑点 / 张</span></button>' +
+        '<button type="button" data-pj="2"' + (drawState.juan === 2 ? ' class="is-on"' : '') + '>' +
+          '<img src="./img/xinfa/book-523.png" alt="" /><b>镇派·衍心卷</b><span>360 元 / 张（约）</span></button>' +
+      '</div>';
+    openDlgRaw('选择衍心卷', html, 'wxdlg');
+    $$('#dlgBody [data-pj]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        drawState.juan = Number(el.dataset.pj);
+        saveDraw(); $('#dlg').close(); renderDraw();
+        toast('已切换衍心卷品质');
+      });
+    });
+  }
+
+  // 生成产物到心法库
+  function makeProduct(item) {
+    var b = BOOKS[item.book];
+    drawState.invSeq = (drawState.invSeq || 0) + 1;
+    var ningCands = null;
+    if (item.ning) {
+      ningCands = (item.cands || []).slice();
+    }
+    var prod = {
+      id: drawState.invSeq,
+      seq: drawState.invSeq,
+      book: item.book,
+      juan: b.q,
+      ningTier: item.ning || 0,
+      ningName: null,
+      ningVal: null,
+      ningCands: ningCands,
+      chengTier: item.cheng || 0,
+      chengName: null,
+      chengSrc: null,
+      train: 0,
+      isNew: true
+    };
+    // 已有的旧产物去掉 new 标记
+    drawState.inv.forEach(function (x) { x.isNew = false; });
+    drawState.inv.push(prod);
+    if (drawState.inv.length > 60) drawState.inv.shift();
+    return prod;
+  }
+  // 衍心完成后：自动建产物；有凝心的自动弹选择
+  function afterDraw() {
+    var last = drawState.last;
+    if (!last) return;
+    var prod = makeProduct(last);
+    selectedInv = prod.id;
+    last.prodId = prod.id;
+    saveDraw();
+    if (prod.ningTier) openNingDlg(prod);
+  }
+
+  // ===== 事件 =====
+  $('#q').addEventListener('input', function () {
+    renderBooks('#books', curBook, function (id) { curBook = id; curLayer = 1; renderBooks('#books', curBook, arguments.callee); renderMap(); });
+    renderBooks('#books', curBook, selectBook);
+  });
+  function selectBook(id) {
+    curBook = id; curLayer = 1;
+    renderBooks('#books', curBook, selectBook);
+    renderMap();
+  }
+  $('#prevL').addEventListener('click', function () { if (curLayer > 1) { curLayer--; renderMap(); } });
+  $('#nextL').addEventListener('click', function () { if (curLayer < 9) { curLayer++; renderMap(); } });
+  $('#btnLayerAll').addEventListener('click', function () {
+    nodesOf(curBook, curLayer).forEach(function (n) { pickMap[kOf(curLayer, n[0])] = 1; });
+    saveMap(); renderMap(); flashSaved(); toast('已全选本层');
+  });
+  $('#btnLayerClear').addEventListener('click', function () {
+    nodesOf(curBook, curLayer).forEach(function (n) { delete pickMap[kOf(curLayer, n[0])]; });
+    saveMap(); renderMap(); flashSaved(); toast('已清除本层');
+  });
+  $('#btnBookClear').addEventListener('click', function () {
+    for (var L = 1; L <= 9; L++) nodesOf(curBook, L).forEach(function (n) { delete pickMap[kOf(L, n[0])]; });
+    saveMap(); renderMap(); flashSaved(); toast('已清空本心法');
+  });
+
+  $('#btnDraw1').addEventListener('click', function () { doDraw(1); });
+  $('#btnDraw5').addEventListener('click', function () { doDraw(5); });
+  $('#btnAddTickets').addEventListener('click', function () {
+    drawState.tickets += 10;
+    saveDraw(); renderDraw();
+    toast('已补充 10 张衍心券（模拟）');
+  });
+  $('#btnResetDraw').addEventListener('click', function () {
+    if (!confirm('清空衍心记录与保底进度？')) return;
+    var bk = drawBook;
+    drawState = freshDraw();
+    drawBook = bk;
+    saveDraw();
+    renderDraw();
+    toast('已重置');
+  });
+  $('#slotBook').addEventListener('click', openBookPick);
+  $('#slotJuan').addEventListener('click', openJuanPick);
+  $('#slotBook').addEventListener('keydown', function (e) { if (e.key === 'Enter') openBookPick(); });
+  $('#slotJuan').addEventListener('keydown', function (e) { if (e.key === 'Enter') openJuanPick(); });
+  $('#btnDismantle').addEventListener('click', function () {
+    if (!drawState.inv.length) { toast('心法库是空的'); return; }
+    var sel = selInv();
+    if (!sel) return;
+    if (!confirm('分解「' + BOOKS[sel.book].name + '」？不可恢复。')) return;
+    drawState.inv = drawState.inv.filter(function (x) { return x.id !== sel.id; });
+    selectedInv = null;
+    saveDraw(); renderDraw(); toast('已分解');
+  });
+
+  // 标签页
+  $$('#tabs .tab').forEach(function (b) {
+    b.addEventListener('click', function () {
+      $$('#tabs .tab').forEach(function (x) { x.classList.remove('is-on'); });
+      b.classList.add('is-on');
+      $$('.pane').forEach(function (p) { p.classList.remove('is-on'); });
+      var pane = $('#pane-' + b.dataset.pane);
+      if (pane) pane.classList.add('is-on');
+      if (b.dataset.pane === 'map') renderMap();
+      if (b.dataset.pane === 'draw') renderDraw();
+    });
+  });
+
+  // ===== 启动 =====
+  fetch('./data/xinfa2.json', { cache: 'no-cache' })
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (d) {
+      D = d;
+      training = d.training;
+      var n = 0;
+      d.books.forEach(function (b) {
+        BOOKS[b.id] = b;
+        var t = training[b.id];
+        if (t) Object.keys(t).forEach(function (L) { n += t[L].length; });
+      });
+      $('#cntBooks').textContent = d.books.length;
+      $('#cntNodes').textContent = fmt(n);
+
+      loadMap(); loadDraw();
+      if (!drawState) drawState = freshDraw();
+      if (drawState.tickets == null) drawState.tickets = 46;
+      if (!Array.isArray(drawState.inv)) drawState.inv = [];
+      if (!drawState.invSeq) drawState.invSeq = drawState.inv.length;
+      (D.sources || []).forEach(function (s) { SRC[s.id] = s; });
+      // 旧版 slots 兼容：把老 last 转成心法库产物
+      if (!drawState.inv.length && drawState.last && drawState.last.book) {
+        var lp = makeProduct(drawState.last);
+        if (drawState.last.picked) { lp.ningName = drawState.last.picked.name || ''; }
+        selectedInv = lp.id;
+      }
+
+      curBook = d.books[0].id;
+      drawBook = drawState.book && BOOKS[drawState.book] ? drawState.book : d.books[0].id;
+      drawState.juan = BOOKS[drawBook].q;
+      if (drawState.inv.length) selectedInv = drawState.inv[drawState.inv.length - 1].id;
+
+      renderBooks('#books', curBook, selectBook);
+      renderMap();
+      renderDraw();
+    })
+    .catch(function (e) {
+      $('#map').innerHTML = '<text x="300" y="250" text-anchor="middle" fill="#7f9ab8" font-size="13">数据加载失败：' + esc(e.message) + '</text>';
+    });
+})();
+</script>
+</body>
+</html>

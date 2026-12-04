@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0a1b30" />
+<meta name="color-scheme" content="dark" />
+<title>文心鉴定模拟器 · CY</title>
+<meta name="description" content="天涯明月刀 OL 镇派武学鉴定模拟：发放、鉴定、功力统计与奖励进度，纯本地运行。" />
+<meta property="og:title" content="文心鉴定模拟器 · CY" />
+<meta property="og:type" content="website" />
+<link rel="icon" href="../favicon.ico" sizes="any" />
+<style>
+:root{
+  --ink:#0a1b30;--ink-2:#071322;
+  --panel:#0d2340;--panel-2:#102a4a;
+  --line:#1d3d63;--line-2:#23496f;
+  --gold:#ffdd95;--gold-dim:#c9a961;
+  --orange:#ff9a3c;--purple:#b48cf2;
+  --fog:#f8fbff;--mist:#bddaf1;--dim:#7f9ab8;
+  --ok:#9fe6c2;
+  --sans:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  min-height:100vh;color:var(--fog);font-family:var(--sans);
+  background:
+    radial-gradient(120% 55% at 50% 0%, rgba(60,120,190,.16) 0%, transparent 60%),
+    linear-gradient(180deg,#071322 0%,#0a1b30 40%,#0c2137 100%);
+  background-attachment:fixed;-webkit-font-smoothing:antialiased;
+}
+
+.topbar{
+  position:sticky;top:0;z-index:30;
+  display:flex;align-items:center;gap:10px;
+  padding:10px clamp(12px,3vw,28px);
+  background:rgba(7,19,34,.92);backdrop-filter:blur(14px);
+  border-bottom:2px solid var(--line);
+}
+.topbar a.home{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:6px 11px 6px 7px;border:2px solid var(--line-2);border-radius:999px;
+  color:var(--mist);font-size:13px;text-decoration:none;
+  transition:color .14s,border-color .14s,background .14s;flex-shrink:0;
+}
+.topbar a.home:hover{color:var(--gold);border-color:rgba(255,221,149,.5);background:rgba(255,221,149,.07)}
+.topbar a.home:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.topbar__brand{display:flex;align-items:baseline;gap:8px;margin-left:2px;min-width:0}
+.topbar__brand b{font-size:14px;letter-spacing:.1em;color:var(--gold);white-space:nowrap}
+.topbar__brand span{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar__right{margin-left:auto;font-size:11px;letter-spacing:.16em;color:var(--dim);white-space:nowrap}
+
+.shell{width:min(1100px,100%);margin:0 auto;padding:clamp(16px,3.4vw,30px) clamp(12px,3vw,24px) 80px}
+.head{margin-bottom:16px}
+.head h1{margin:0 0 6px;font-size:clamp(21px,3.6vw,29px);letter-spacing:.03em}
+.head p{margin:0;font-size:13px;line-height:1.8;color:var(--mist)}
+
+.panel{background:rgba(13,35,64,.5);border:2px solid var(--line);margin-bottom:14px}
+.panel__head{
+  display:flex;align-items:center;gap:10px;padding:10px 14px;
+  border-bottom:1px solid var(--line);flex-wrap:wrap;
+}
+.panel__head h2{margin:0;font-size:13px;letter-spacing:.06em;color:var(--gold);font-weight:600}
+.panel__head i{flex:1;height:1px;background:linear-gradient(90deg,var(--line-2),transparent);min-width:20px}
+.panel__body{padding:14px}
+
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media(max-width:640px){.stats{grid-template-columns:repeat(2,1fr)}}
+.stat{padding:11px;text-align:center;background:rgba(9,24,42,.6);border:1px solid var(--line)}
+.stat dt{font-size:11px;color:var(--dim);margin-bottom:4px}
+.stat dd{margin:0;font-size:17px;font-family:var(--mono);color:var(--fog)}
+.stat dd.hl{color:var(--gold)}
+
+/* 发放 */
+.slots{display:flex;flex-wrap:wrap;gap:8px}
+.slot{
+  display:flex;flex-direction:column;align-items:center;gap:5px;
+  width:88px;padding:9px 4px 7px;
+  background:rgba(9,24,42,.6);border:2px solid var(--line);
+  cursor:pointer;transition:border-color .14s,background .14s,transform .1s;
+  font-family:inherit;
+}
+.slot:hover{border-color:rgba(255,221,149,.45);background:rgba(16,42,74,.8)}
+.slot:active{transform:translateY(1px)}
+.slot:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.slot img{width:40px;height:40px;object-fit:contain}
+.slot span{font-size:10.5px;color:var(--mist);line-height:1.3;text-align:center}
+
+/* 操作 */
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  padding:9px 16px;font-family:inherit;font-size:13px;line-height:1;
+  color:var(--mist);background:#12304f;border:2px solid var(--line-2);
+  cursor:pointer;transition:background .14s,color .14s,border-color .14s;
+  white-space:nowrap;
+}
+.btn:hover:not(:disabled){background:#17406a;color:var(--fog)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.btn--gold{color:var(--gold);background:rgba(107,83,32,.55);border-color:rgba(255,221,149,.5)}
+.btn--gold:hover:not(:disabled){background:rgba(107,83,32,.85);color:var(--gold)}
+.btn--ghost{background:transparent}
+
+/* 背包 */
+.bagmeta{font-size:11.5px;color:var(--dim);font-family:var(--mono);margin-left:auto}
+.bag{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));
+  gap:6px;
+}
+.cell{
+  position:relative;aspect-ratio:1;
+  display:grid;place-items:center;
+  background:rgba(9,24,42,.55);
+  border:1px solid var(--line);
+  overflow:hidden;
+}
+.cell img{width:84%;height:84%;object-fit:contain;display:block}
+.cell--hit{
+  border-color:var(--gold);
+  background:linear-gradient(180deg,rgba(107,83,32,.55),rgba(38,28,8,.55));
+  box-shadow:inset 0 0 14px rgba(255,221,149,.22);
+}
+.cell__p{
+  position:absolute;bottom:1px;left:0;right:0;
+  text-align:center;font-family:var(--mono);font-size:9.5px;
+  color:var(--dim);line-height:1;
+  background:linear-gradient(0deg,rgba(3,9,18,.9),transparent);
+  padding-top:4px;
+}
+.cell--hit .cell__p{color:var(--gold);font-weight:700;font-size:10px}
+.cell__rw{
+  position:absolute;right:1px;top:1px;font-size:9px;line-height:1;
+  padding:1px 3px;background:#b99f6b;color:#241a05;font-weight:700;
+}
+.cell--new{animation:flash .5s ease}
+@keyframes flash{0%{box-shadow:0 0 0 2px rgba(255,221,149,.9)}100%{box-shadow:none}}
+
+/* 奖励 */
+.rewards{display:flex;flex-direction:column;gap:10px}
+.rw{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.rw__n{font-size:12.5px;color:var(--mist);width:96px;flex-shrink:0}
+.rw__bar{
+  flex:1 1 160px;height:9px;background:var(--ink-2);
+  border:1px solid var(--line-2);position:relative;overflow:hidden;min-width:120px;
+}
+.rw__bar i{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,#c9a961,#ffdd95);transition:width .35s ease}
+.rw__bar i.done{background:linear-gradient(90deg,#4fae86,#9fe6c2)}
+.rw__t{font-size:11.5px;color:var(--dim);font-family:var(--mono);white-space:nowrap;width:112px;text-align:right}
+.rw__t.done{color:var(--ok)}
+
+.note{font-size:11.5px;line-height:1.9;color:var(--dim);margin-top:12px}
+.note b{color:var(--mist)}
+
+/* 奖励卡（对齐原站三卡布局） */
+.rhint{
+  margin-left:auto;font-size:11px;color:var(--mist);
+  padding:3px 10px;background:rgba(255,221,149,.1);border:1px solid rgba(255,221,149,.35);
+}
+.rhint.is-ready{color:var(--gold);background:rgba(255,221,149,.2);border-color:var(--gold)}
+.rewards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media(max-width:760px){.rewards{grid-template-columns:1fr}}
+.rwcard{
+  display:flex;flex-direction:column;background:rgba(9,24,42,.6);
+  border:1px solid var(--line);padding:0 0 12px;
+}
+.rwcard.is-ready{border-color:rgba(255,221,149,.55);box-shadow:0 0 16px rgba(255,221,149,.1)}
+.rwcard__h{
+  text-align:center;font-size:12.5px;color:var(--fog);letter-spacing:.04em;
+  padding:7px 0;background:linear-gradient(180deg,rgba(255,221,149,.16),rgba(255,221,149,.04));
+  border-bottom:1px solid var(--line);
+}
+.rwcard__book{
+  display:flex;align-items:center;gap:10px;justify-content:center;
+  padding:14px 10px 10px;text-align:center;
+}
+.rwcard__book img{width:46px;height:46px;object-fit:contain;filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))}
+.rwcard__txt{font-size:11px;color:var(--dim);line-height:1.65}
+.rwcard__txt b{color:var(--gold);font-size:12px}
+.rwcard__p{
+  text-align:center;font-size:11px;color:var(--dim);
+  padding:6px 8px;margin:0 10px;
+  background:rgba(255,255,255,.04);border-radius:2px;
+}
+.rwcard__p b{color:var(--fog);font-family:var(--mono)}
+.rwcard__btn{
+  margin:11px 10px 0;padding:8px 0;font-family:inherit;font-size:12.5px;cursor:pointer;
+  background:#1a3a5e;border:1px solid var(--line-2);color:var(--mist);
+}
+.rwcard__btn.is-on{
+  background:linear-gradient(180deg,#f3e2bb,#e2cb9b);border-color:#b99f6b;color:#4a3a12;font-weight:600;
+}
+.rwcard__btn.is-on:hover{background:linear-gradient(180deg,#f8ebcc,#e8d4a6)}
+.rwcard__btn:disabled{opacity:.5;cursor:not-allowed}
+
+/* 领奖弹窗 */
+.claimdlg{width:min(520px,94vw)}
+.claim__desc{margin:0 0 12px;font-size:12.5px;color:var(--mist);line-height:1.7}
+.claim__desc b{color:var(--gold);font-family:var(--mono)}
+.claim__slots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.slot-choice{
+  padding:9px 4px;cursor:pointer;font-family:inherit;text-align:center;
+  background:#12304f;border:2px solid var(--line-2);color:var(--mist);
+}
+.slot-choice:hover{border-color:rgba(255,221,149,.6);color:var(--gold)}
+.slot-choice b{display:block;font-size:15px;font-family:var(--mono);color:var(--gold);line-height:1.3}
+.slot-choice small{display:block;font-size:10.5px;color:var(--dim)}
+
+/* 悬停提示（原站深色浮层） */
+.wxtip{
+  position:fixed;z-index:95;display:none;pointer-events:none;
+  width:340px;max-width:calc(100vw - 24px);padding:12px 14px;
+  background:rgba(8,16,28,.97);border:1px solid #3a5a80;
+  box-shadow:0 10px 30px rgba(0,0,0,.6);
+  font-size:11.5px;line-height:1.75;color:var(--mist);
+}
+.wxtip.is-on{display:block}
+.wxtip__head{display:flex;align-items:center;gap:9px;padding-bottom:8px;border-bottom:1px solid rgba(58,90,128,.6);margin-bottom:8px}
+.wxtip__head img{width:38px;height:38px;object-fit:contain}
+.wxtip__head b{display:block;font-size:12.5px;color:var(--gold);line-height:1.35}
+.wxtip__head span{font-size:10.5px;color:var(--dim)}
+.wxtip .k{color:var(--dim)}
+.wxtip .v{color:var(--fog);font-family:var(--mono)}
+.wxtip .big{color:var(--gold);font-family:var(--mono);font-size:13px;font-weight:700}
+.wxtip .sec{margin-top:9px;color:var(--gold);font-size:11.5px;letter-spacing:.05em}
+.wxtip .row{display:flex;gap:6px;color:var(--mist)}
+.wxtip .row em{font-style:normal;color:var(--dim)}
+.wxtip .ex{color:var(--orange);font-family:var(--mono)}
+.wxtip .feat{color:var(--mist)}
+.wxtip .feat b{color:var(--gold)}
+
+/* 鉴定详情 */
+.detail{display:none;margin-top:12px;padding:12px 14px;background:rgba(9,24,42,.7);border:2px solid var(--line-2)}
+.detail.is-on{display:block}
+.detail__head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.detail__head img{width:44px;height:44px;object-fit:contain}
+.detail__head h4{margin:0;font-size:14px;color:var(--gold)}
+.detail__head span{font-size:11px;color:var(--dim)}
+.detail__close{margin-left:auto;background:none;border:1px solid var(--line-2);color:var(--dim);font-size:11px;padding:4px 10px;cursor:pointer;font-family:inherit}
+.detail__close:hover{color:var(--fog);border-color:var(--gold)}
+.detail__powers{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;margin-bottom:8px}
+.detail__powers b{color:var(--gold);font-family:var(--mono)}
+.detail__powers .lbl{color:var(--dim)}
+.dtable{width:100%;border-collapse:collapse;font-size:12px}
+.dtable td{padding:5px 8px;border-top:1px solid var(--line)}
+.dtable td:first-child{color:var(--dim);width:52px}
+.dtable .v{font-family:var(--mono);color:var(--fog)}
+.dtable .mx{color:var(--dim);font-family:var(--mono);font-size:11px}
+.dtable .extra{color:var(--orange);font-family:var(--mono);font-size:11px}
+.dtable .feat{color:var(--gold)}
+.detail__feature{margin-top:8px;font-size:12px;color:var(--mist)}
+.detail__feature b{color:var(--gold)}
+
+.toast{
+  position:fixed;left:50%;bottom:36px;transform:translate(-50%,20px);
+  padding:10px 20px;font-size:13px;color:var(--gold);
+  background:#10294a;border:2px solid var(--gold);
+  opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:90;
+}
+.toast.is-on{opacity:1;transform:translate(-50%,0)}
+
+.foot{
+  margin-top:26px;padding-top:16px;border-top:2px solid var(--line);
+  display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;
+  font-size:11.5px;color:var(--dim);line-height:1.9;
+}
+.foot a{color:var(--mist);text-decoration:none;border-bottom:1px dashed rgba(189,218,241,.3)}
+.foot a:hover{color:var(--gold);border-bottom-color:var(--gold)}
+
+@media(max-width:640px){
+  .topbar__right{display:none}
+  .slot{width:72px}
+  .slot img{width:34px;height:34px}
+  .bag{grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:4px}
+  .rw__n{width:100%}
+  .rw__t{width:auto;text-align:left}
+}
+@media(prefers-reduced-motion:reduce){
+  .cell--new{animation:none}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="home" href="../index.html" title="返回大厅" aria-label="返回大厅">
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+    大厅
+  </a>
+  <div class="topbar__brand">
+    <b>WENXIN</b>
+    <span>/ 镇派武学鉴定</span>
+  </div>
+  <div class="topbar__right">CY · IDENTIFY SIMULATOR</div>
+</header>
+
+<main class="shell">
+
+  <section class="head">
+    <h1>文心鉴定模拟器</h1>
+    <p>发放镇派武学、鉴定出功力、记录达标次数与奖励进度。纯本地运行，数值模型为近似模拟。</p>
+  </section>
+
+  <section class="panel">
+    <div class="panel__head"><h2>统计</h2><i></i></div>
+    <div class="panel__body">
+      <dl class="stats">
+        <div class="stat"><dt>已鉴定</dt><dd id="sTotal">0</dd></div>
+        <div class="stat"><dt>达标（≥<span id="sThr">1200</span>）</dt><dd class="hl" id="sHit">0</dd></div>
+        <div class="stat"><dt>最佳功力</dt><dd class="hl" id="sBest">—</dd></div>
+        <div class="stat"><dt>达标率</dt><dd id="sRate">—</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel__head"><h2>发放镇派武学</h2><i></i></div>
+    <div class="panel__body">
+      <div class="slots" id="slots"></div>
+      <div class="tools" style="margin-top:12px">
+        <button class="btn btn--gold" id="btnAll" type="button">一键鉴定</button>
+        <button class="btn" id="btnGrant9" type="button">每样发一本</button>
+        <button class="btn btn--ghost" id="btnClear" type="button">清空背包</button>
+        <button class="btn btn--ghost" id="btnReset" type="button">重置全部</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel__head">
+      <h2>背包</h2><i></i>
+      <span class="bagmeta" id="bagMeta">0 / 120</span>
+    </div>
+    <div class="panel__body">
+      <div class="bag" id="bag"></div>
+      <div class="detail" id="detail"></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel__head">
+      <h2>镇派武学鉴定奖励</h2><i></i>
+      <span style="font-size:12px;color:var(--dim)">当前已鉴定：<b id="rewardTotal" style="color:var(--gold);font-family:var(--mono)">0</b></span>
+      <span class="rhint" id="rewardHint">再鉴定 0 次可得奖励</span>
+    </div>
+    <div class="panel__body">
+      <div class="rewards" id="rewards"></div>
+      <div class="note">
+        <b>说明：</b>奖励档位来自游戏内设定（累计鉴定次数达标可领，可循环领取）。鉴定结果按原站实测样本校准：整体比例 60%~99% 决定四条章法数值（起·承·转·合，属性从 22 种文心属性中随机，含气血、外防削弱、攻心诀攻击、灼魂防御等）；属性功力 ≈ 比例 × 11.7；特技落在其中一条章法上提升 20%~50%，特技功力 = 属性功力 × 特技% × 0.25 × 特技条数；总功力 = 属性功力 + 特技功力。鼠标移到背包中的心法上可查看完整文心数值。数据只存在本机浏览器。
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div>
+      9 个书号位 · 背包 <b id="cntCap">120</b> 格 · 达标线 <b id="cntThr">1200</b> 功力
+    </div>
+    <div><a href="../index.html">← 返回大厅</a></div>
+  </footer>
+
+</main>
+
+<dialog id="claimDlg" class="claimdlg">
+  <div class="dlg__head">
+    <h3>选择奖励号位</h3>
+    <button class="dlg__x" id="claimX" type="button" aria-label="关闭">×</button>
+  </div>
+  <div class="dlg__body">
+    <p id="claimDesc" class="claim__desc"></p>
+    <div class="claim__slots" id="claimSlots"></div>
+  </div>
+</dialog>
+
+<div class="wxtip" id="wxtip" role="tooltip"></div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+  var LS = 'cy:wenxin:v1';
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var esc = function (s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  };
+  function fmt(n) { return (n == null || !isFinite(n)) ? '—' : Number(n).toLocaleString('en-US'); }
+
+  var toastEl = $('#toast'), toastTimer = null;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('is-on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('is-on'); }, 2200);
+  }
+
+  var DATA = null;
+  var st = { items: [], total: 0, hit: 0, best: 0, claimed: {} };
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(LS);
+      if (raw) {
+        var o = JSON.parse(raw);
+        if (o && Array.isArray(o.items)) {
+          st.items = o.items.slice(0, 400);
+          st.total = Number(o.total) || 0;
+          st.hit = Number(o.hit) || 0;
+          st.best = Number(o.best) || 0;
+          st.claimed = (o.claimed && typeof o.claimed === 'object') ? o.claimed : {};
+        }
+      }
+    } catch (e) {}
+  }
+  function save() {
+    try { localStorage.setItem(LS, JSON.stringify(st)); } catch (e) {}
+  }
+
+  // 文心数值模型（2026-10 按原站 18 本实测样本校准）：
+  // · 整体比例 ratio 决定四条章法数值 = 该属性上限 × ratio（同一本书四条按同一比例）
+  // · 属性功力 ≈ ratio × 11.7（与章法属性种类无关，实测中位数 11.707）
+  // · 特技落在其中一条章法（20%~50%），特技功力 = 属性功力 × 特技% × 0.25 × 特技条数
+  // · 总功力 = 属性功力 + 特技功力
+  var CH_SEC = ['起', '承', '转', '合'];
+
+  // 按号位单双数取不同攻防配比的属性池；同本不重复，且进攻词条数量受限
+  function pickAttrs(n, slot) {
+    var pool = (DATA.attrPool && DATA.attrPool.length)
+      ? DATA.attrPool
+      : DATA.chapters.map(function (c) { return { n: c[0], t: 'flat', max: c[1], cat: 'other' }; });
+    var w = (DATA.slotWeight || {})[(slot % 2) ? 'odd' : 'even'] || { atk: 0.5, def: 0.5, other: 0 };
+    var maxAtk = DATA.maxAtk == null ? 2 : DATA.maxAtk;
+    var out = [], used = {}, atkCount = 0;
+
+    for (var i = 0; i < n; i++) {
+      // 先按类别掷骰，再从该类里挑一个未用过的
+      var cat = 'other';
+      var r = Math.random();
+      if (r < w.atk && atkCount < maxAtk) cat = 'atk';
+      else if (r < w.atk + w.def) cat = 'def';
+      else cat = 'other';
+
+      var cands = pool.filter(function (a) { return (a.cat || 'other') === cat && !used[a.n]; });
+      if (!cands.length) cands = pool.filter(function (a) { return !used[a.n] && (a.cat || 'other') !== 'atk'; });
+      if (!cands.length) cands = pool.filter(function (a) { return !used[a.n]; });
+      if (!cands.length) break;
+
+      var p = cands[Math.floor(Math.random() * cands.length)];
+      used[p.n] = 1;
+      if ((p.cat || 'other') === 'atk') atkCount++;
+      out.push({ n: p.n, t: p.t, max: p.max, cat: p.cat || 'other' });
+    }
+    return out;
+  }
+  function fmtVal(v, isPct) {
+    if (isPct) return (Math.round(v * 10) / 10) + '%';
+    return String(Math.round(v));
+  }
+
+  // opts.band：奖励书目标功力段；opts.bonusPct：固定特技比例
+  function rollResult(opts) {
+    opts = opts || {};
+    var slot = opts.slot || 1;
+    var R = DATA.ratio;
+    var K = R.powerK || 11.7;
+    var picks = pickAttrs(4, slot);
+    var bonusPct = opts.bonusPct || (20 + 10 * Math.floor(Math.random() * 4));   // 20/30/40/50
+    var count = opts.count || (Math.random() < 0.15 ? 2 : 1);                    // 双特技约 15%
+    var fi = Math.floor(Math.random() * picks.length);
+
+    var ratio, attr, skill;
+
+    if (opts.band) {
+      // 奖励书：总功力精确落在功力段内（先按 属性+特技 反推属性功力）
+      var target = opts.band[0] + Math.floor(Math.random() * (opts.band[1] - opts.band[0] + 1));
+      attr = Math.round(target / (1 + bonusPct / 400 * count));
+      while (attr + Math.round(attr * bonusPct / 100 * 0.25 * count) < target) attr++;
+      while (attr + Math.round(attr * bonusPct / 100 * 0.25 * count) > target) attr--;
+      skill = target - attr;
+      ratio = 99;                                   // 奖励书按满比例展示
+    } else {
+      var t = Math.pow(Math.random(), R.pow || 1.12);
+      ratio = R.min + t * (R.max - R.min);          // 60~99 偏下
+      attr = Math.round(ratio * K);
+      skill = Math.round(attr * bonusPct / 100 * 0.25 * count);
+    }
+
+    // 章节数值 = 上限 × ratio；奖励书按目标功力放大上限，保证比例仍是 99%
+    var scale = opts.band ? (attr / (K * ratio)) : 1;
+    var chapters = picks.map(function (c, i) {
+      var max = c.max * scale;
+      var val = max * ratio / 100;
+      var isPct = c.t === 'pct';
+      return {
+        name: c.n, pct: isPct,
+        max: isPct ? Math.round(max * 10) / 10 : Math.round(max),
+        value: isPct ? Math.round(val * 10) / 10 : Math.round(val),
+        text: fmtVal(val, isPct),
+        extra: (i === fi ? Math.max(1, Math.round(val * bonusPct / 100)) : null),
+        extraText: (i === fi ? fmtVal(Math.max(1, Math.round(val * bonusPct / 100)), isPct) : '')
+      };
+    });
+
+    // 单本功力硬上限（游戏内最高 1463），超出时先削特技、再削属性
+    var CAP = DATA.maxPower || 1463;
+    if (attr + skill > CAP) {
+      skill = Math.max(0, CAP - attr);
+      if (attr + skill > CAP) { attr = Math.max(0, CAP - skill); }
+    }
+
+    return {
+      ratio: Math.round(ratio),
+      chapters: chapters,
+      feature: { name: chapters[fi].name, bonusPct: bonusPct, count: count },
+      attributePower: attr,
+      skillPower: skill,
+      totalPower: attr + skill,
+      reward: !!opts.band
+    };
+  }
+
+  function renderSlots() {
+    $('#slots').innerHTML = DATA.slots.map(function (s) {
+      return '<button class="slot" type="button" data-slot="' + s.i + '" title="发放：' + esc(s.n) + '">' +
+        '<img src="./img/wenxin/' + s.i + '-u.webp" alt="" width="40" height="40" loading="lazy" />' +
+        '<span>' + esc(s.n.replace('镇派武学', '')) + '</span>' +
+      '</button>';
+    }).join('');
+    $$('#slots .slot').forEach(function (b) {
+      b.addEventListener('click', function () { grant(Number(b.getAttribute('data-slot'))); });
+    });
+  }
+
+  function grant(slot) {
+    if (st.items.length >= DATA.capacity) { toast('背包满了（' + DATA.capacity + ' 格）'); return; }
+    st.items.push({ s: slot, p: null });
+    save();
+    renderBag(st.items.length - 1);
+  }
+
+  function powerOf(it) {
+    if (it.r) return it.r.totalPower;
+    return it.p;
+  }
+
+  function identifyAll() {
+    var n = 0;
+    st.items.forEach(function (it) {
+      if (it.p == null && !it.r) {
+        it.r = rollResult({ slot: it.s });
+        it.p = it.r.totalPower;
+        st.total++;
+        if (it.p >= DATA.threshold) st.hit++;
+        if (it.p > st.best) st.best = it.p;
+        n++;
+      }
+    });
+    if (!n) { toast('没有可鉴定的武学'); return; }
+    save();
+    renderAll();
+    toast('鉴定 ' + n + ' 本');
+  }
+
+  function renderBag(newIdx) {
+    var box = $('#bag');
+    var cap = DATA.capacity;
+    var html = '';
+    for (var i = 0; i < cap; i++) {
+      var it = st.items[i];
+      if (!it) {
+        html += '<div class="cell"></div>';
+        continue;
+      }
+      var hit = it.p != null && it.p >= DATA.threshold;
+      var icon = './img/wenxin/' + it.s + (it.p == null ? '-u' : '-i') + '.webp';
+      html += '<div class="cell' + (hit ? ' cell--hit' : '') + (i === newIdx ? ' cell--new' : '') + '" data-idx="' + i + '" ' +
+        'aria-label="' + esc(DATA.slots[it.s - 1].n) + (it.p != null ? ' 功力 ' + it.p : ' 未鉴定') + '">' +
+        '<img src="' + icon + '" alt="" loading="lazy" />' +
+        (it.reward ? '<span class="cell__rw">奖</span>' : '') +
+        (it.p != null ? '<span class="cell__p">' + fmt(it.p) + '</span>' : '') +
+      '</div>';
+    }
+    box.innerHTML = html;
+    $('#bagMeta').textContent = st.items.length + ' / ' + cap;
+  }
+
+  // ---------- 悬停提示：鼠标移到心法上显示文心数值 ----------
+  var tipEl = $('#wxtip');
+
+  function tipHtml(it) {
+    var name = DATA.slots[it.s - 1].n;
+    var icon = './img/wenxin/' + it.s + '-i.webp';
+    var head = '<div class="wxtip__head"><img src="' + icon + '" alt="" onerror="this.style.visibility=\'hidden\'" />' +
+      '<div><b>' + esc(name) + '</b><span>' + (it.p == null ? '未鉴定' : '已鉴定') + '</span></div></div>';
+
+    if (it.p == null) {
+      return head + '<div style="color:var(--mist)">普通鉴定书</div>' +
+        '<div style="margin-top:4px;color:var(--dim)">点击下方「一键鉴定」开始鉴定。</div>';
+    }
+    var r = it.r;
+    if (!r) {
+      return head + '<div><span class="k">总功力：</span><span class="big">' + fmt(it.p) + '</span></div>' +
+        '<div style="margin-top:4px;color:var(--dim)">旧记录，重新鉴定可查看完整文心数值。</div>';
+    }
+    var ratioDisp = r.ratio || Math.round(r.attributePower / 11.7);
+    var html = head +
+      '<div><span class="k">总功力：</span><span class="big">' + fmt(r.totalPower) + '</span></div>' +
+      '<div style="display:flex;justify-content:space-between;gap:10px">' +
+        '<span><span class="k">属性功力：</span><span class="v">' + fmt(r.attributePower) + '</span>' +
+          '<span class="k">（' + ratioDisp + '%/100%）</span></span>' +
+        '<span><span class="k">特技功力：</span><span class="v">' + fmt(r.skillPower) + '</span></span>' +
+      '</div>' +
+      '<div class="sec">属性章节</div>' +
+      r.chapters.map(function (c, i) {
+        return '<div class="row"><span>【' + CH_SEC[i] + '】</span>' +
+          '<span>' + esc(c.name) + '+' + esc(c.text) + '</span>' +
+          (c.extra != null ? '<span class="ex">(+' + esc(c.extraText) + ')</span>' : '') +
+        '</div>';
+      }).join('') +
+      '<div class="sec">特技章节</div>' +
+      '<div class="feat">该武学属性中的' + esc(r.feature.name) + '提升<b>' + r.feature.bonusPct + '%</b>' +
+        '<span class="k">（20%~50%）</span>' +
+        (r.feature.count > 1 ? '<span class="k"> × ' + r.feature.count + ' 条</span>' : '') + '</div>' +
+      (it.reward ? '<div style="margin-top:6px;color:var(--ok);font-size:10.5px">★ 鉴定奖励 · 固定功力段</div>' : '');
+    return html;
+  }
+
+  var lastEv = null;
+  function showTip(it, ev) {
+    tipEl.innerHTML = tipHtml(it);
+    tipEl.classList.add('is-on');
+    lastEv = { clientX: ev.clientX, clientY: ev.clientY };
+    moveTip(ev);
+  }
+  function moveTip(ev) {
+    var w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+    var x = ev.clientX + 16, y = ev.clientY + 14;
+    if (x + w > innerWidth - 8) x = ev.clientX - w - 16;
+    if (y + h > innerHeight - 8) y = Math.max(8, innerHeight - h - 8);
+    tipEl.style.left = x + 'px';
+    tipEl.style.top = y + 'px';
+  }
+  function hideTip() { tipEl.classList.remove('is-on'); }
+
+  // ---------- 鉴定详情 ----------
+  var CN_SEC = ['起', '承', '转', '合'];
+  function showDetail(idx) {
+    var it = st.items[idx];
+    var box = $('#detail');
+    if (!it || it.p == null) { box.classList.remove('is-on'); return; }
+    var name = DATA.slots[it.s - 1].n;
+    var head = '<div class="detail__head">' +
+      '<img src="./img/wenxin/' + it.s + '-i.webp" alt="" />' +
+      '<div><h4>' + esc(name) + '</h4><span>已鉴定 · 整体比例 ' + (it.r ? it.r.ratio + '%/100%' : '—') + '</span></div>' +
+      '<button class="detail__close" type="button" id="detailClose">收起</button></div>';
+    if (!it.r) {
+      box.innerHTML = head + '<div class="detail__feature">旧记录仅保存了总功力 <b>' + fmt(it.p) + '</b>，重新鉴定后可查看完整属性。</div>';
+      box.classList.add('is-on');
+      $('#detailClose').addEventListener('click', function () { box.classList.remove('is-on'); });
+      return;
+    }
+    var r = it.r;
+    var rows = r.chapters.map(function (c, i) {
+      var tv = c.text != null ? c.text : fmt(c.value);
+      var te = c.extra != null ? (c.extraText != null ? c.extraText : fmt(c.extra)) : null;
+      return '<tr' + (r.feature && r.feature.name === c.name ? ' class="feat"' : '') + '><td>' + CN_SEC[i] + '</td>' +
+        '<td>' + esc(c.name) + '</td>' +
+        '<td class="v">+' + esc(tv) + (te ? ' <span class="extra">(+' + esc(te) + ')</span>' : '') + '</td>' +
+        '<td class="mx">上限 ' + (c.pct ? (Math.round(c.max * 10) / 10) + '%' : fmt(c.max)) + '</td></tr>';
+    }).join('');
+    box.innerHTML = head +
+      '<div class="detail__powers">' +
+        '<span class="lbl">总功力 <b>' + fmt(r.totalPower) + '</b></span>' +
+        '<span class="lbl">属性功力 <b>' + fmt(r.attributePower) + '</b></span>' +
+        '<span class="lbl">特技功力 <b>' + fmt(r.skillPower) + '</b></span>' +
+        (r.totalPower >= DATA.threshold ? '<span class="lbl" style="color:var(--ok)">✓ 达标（≥' + DATA.threshold + '）</span>' : '') +
+      '</div>' +
+      '<table class="dtable"><tbody>' + rows + '</tbody></table>' +
+      '<div class="detail__feature">特技：该武学属性中的<b>' + esc(r.feature.name) + '</b>提升 <b>' + r.feature.bonusPct + '%</b>（20%~50% 随机）' +
+        (r.feature.count > 1 ? '，本次双特技（' + r.feature.count + ' 条）' : '') + '</div>';
+    box.classList.add('is-on');
+    $('#detailClose').addEventListener('click', function () { box.classList.remove('is-on'); });
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function renderStats() {
+    $('#sTotal').textContent = fmt(st.total);
+    $('#sHit').textContent = fmt(st.hit);
+    $('#sBest').textContent = st.best ? fmt(st.best) : '—';
+    $('#sRate').textContent = st.total ? (st.hit / st.total * 100).toFixed(1) + '%' : '—';
+  }
+
+  // 奖励档：每 interval 次可领 1 本固定功力段心法（可循环领取）
+  function claimedOf(n) { return (st.claimed && st.claimed[n]) || 0; }
+  function claimableOf(r) { return Math.floor(st.total / r.n) - claimedOf(r.n); }
+
+  function renderRewards() {
+    $('#rewardTotal').textContent = fmt(st.total);
+    var next = null;
+    DATA.rewards.forEach(function (r) {
+      var wait = r.n - (st.total % r.n);
+      if (claimableOf(r) > 0) wait = 0;
+      if (next === null || wait < next) next = wait;
+    });
+    $('#rewardHint').textContent = next === 0
+      ? '有奖励可领取'
+      : ('再鉴定 ' + (next || 0) + ' 次可得奖励');
+    $('#rewardHint').classList.toggle('is-ready', next === 0);
+
+    $('#rewards').innerHTML = DATA.rewards.map(function (r, i) {
+      var got = Math.floor(st.total / r.n);
+      var claimed = claimedOf(r.n);
+      var can = claimableOf(r) > 0;
+      return '<div class="rwcard' + (can ? ' is-ready' : '') + '">' +
+        '<div class="rwcard__h">每鉴定镇派' + r.n + '次</div>' +
+        '<div class="rwcard__book">' +
+          '<img src="./img/wenxin/9-u.webp" alt="" onerror="this.style.visibility=\'hidden\'" />' +
+          '<div class="rwcard__txt">自选1~9号位<br /><b>' + r.band[0] + '~' + r.band[1] + '功力必出</b> × 1</div>' +
+        '</div>' +
+        '<div class="rwcard__p">每鉴定 <b>' + (st.total % r.n || (got ? r.n : 0)) + '</b>/' + r.n + ' 次可得　已领取' + claimed + '次</div>' +
+        '<button class="rwcard__btn' + (can ? ' is-on' : '') + '" type="button" data-rw="' + i + '"' + (can ? '' : ' disabled') + '>' +
+          (can ? '领取' : '未达成') + '</button>' +
+      '</div>';
+    }).join('');
+
+    $$('#rewards [data-rw]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        openSlotClaim(Number(btn.dataset.rw));
+      });
+    });
+  }
+
+  // 领取：选号位 → 生成固定功力段心法
+  function openSlotClaim(ri) {
+    var r = DATA.rewards[ri];
+    if (claimableOf(r) <= 0) { toast('还未达成'); return; }
+    $('#claimDesc').innerHTML = '本次奖励必出总功力 <b>' + r.band[0] + '~' + r.band[1] + '</b>，请选择号位：';
+    $('#claimSlots').innerHTML = DATA.slots.map(function (sl) {
+      return '<button type="button" class="slot-choice" data-cs="' + sl.i + '">' +
+        '<b>' + sl.i + '</b><small>' + esc(sl.n.replace('镇派武学', '')) + '</small></button>';
+    }).join('');
+    $$('#claimSlots [data-cs]').forEach(function (b) {
+      b.addEventListener('click', function () { doClaim(ri, Number(b.dataset.cs)); });
+    });
+    var d = $('#claimDlg');
+    if (!d.open) d.showModal();
+  }
+  function doClaim(ri, slot) {
+    var r = DATA.rewards[ri];
+    if (st.items.length >= DATA.capacity) { toast('背包满了（' + DATA.capacity + ' 格）'); return; }
+    if (claimableOf(r) <= 0) return;
+    var res = rollResult({ band: r.band, bonusPct: 50, slot: slot });
+    st.claimed = st.claimed || {};
+    st.claimed[r.n] = claimedOf(r.n) + 1;
+    st.items.push({ s: slot, p: res.totalPower, r: res, reward: true, band: r.band.slice() });
+    save();
+    $('#claimDlg').close();
+    renderAll();
+    toast('已领取 ' + DATA.slots[slot - 1].n + ' · ' + res.totalPower + ' 功力');
+  }
+
+  // 旧版本公式生成的书可能超过单本上限（旧公式上限约 2900），按当前模型重算
+  function migrateOld() {
+    var CAP = DATA.maxPower || 1463;
+    var fixed = 0;
+    st.items.forEach(function (it) {
+      if (it.p == null) return;
+      if (it.p > CAP) {
+        var band = it.reward && it.band ? it.band : null;
+        var res = rollResult(band ? { band: band, bonusPct: 50, slot: it.s } : { slot: it.s });
+        it.r = res;
+        it.p = res.totalPower;
+        fixed++;
+      }
+      if (it.p >= CAP) it.p = CAP;      // 兜底
+      if (it.r && it.r.totalPower > CAP) it.r.totalPower = CAP;
+    });
+    if (fixed) {
+      st.best = Math.max.apply(null, [0].concat(st.items.filter(function (x) { return x.p != null; }).map(function (x) { return x.p; })));
+      save();
+      setTimeout(function () { toast('已按新模型重算 ' + fixed + ' 本超限心法（单本上限 ' + CAP + '）'); }, 700);
+    }
+  }
+
+  function renderAll() {
+    renderBag(-1);
+    renderStats();
+    renderRewards();
+  }
+
+  // ---------- 事件 ----------
+  $('#btnAll').addEventListener('click', identifyAll);
+
+  $('#bag').addEventListener('click', function (e) {
+    var c = e.target.closest('.cell[data-idx]');
+    if (!c) return;
+    showDetail(Number(c.getAttribute('data-idx')));
+  });
+
+  // 悬停显示文心数值（触屏改为点击时短暂显示）
+  var isTouch = matchMedia('(hover: none)').matches;
+  $('#bag').addEventListener('mouseover', function (e) {
+    if (isTouch) return;
+    var c = e.target.closest('.cell[data-idx]');
+    if (!c) return;
+    var it = st.items[Number(c.getAttribute('data-idx'))];
+    if (it) showTip(it, e);
+  });
+  $('#bag').addEventListener('mousemove', function (e) {
+    if (isTouch) return;
+    lastEv = { clientX: e.clientX, clientY: e.clientY };
+    if (tipEl.classList.contains('is-on')) moveTip(e);
+  });
+  $('#bag').addEventListener('mouseout', function (e) {
+    if (isTouch) return;
+    var c = e.target.closest('.cell[data-idx]');
+    if (c && !c.contains(e.relatedTarget)) hideTip();
+  });
+  $('#bag').addEventListener('touchstart', function (e) {
+    var c = e.target.closest('.cell[data-idx]');
+    if (!c) return;
+    var it = st.items[Number(c.getAttribute('data-idx'))];
+    if (!it || it.p == null) return;
+    var r = c.getBoundingClientRect();
+    showTip(it, { clientX: r.left + r.width / 2, clientY: r.bottom });
+    clearTimeout(window.__tipTimer);
+    window.__tipTimer = setTimeout(hideTip, 2600);
+  }, { passive: true });
+  addEventListener('scroll', function () {
+    if (!tipEl.classList.contains('is-on')) return;
+    // 滚动导致的误触发：只要鼠标还停在心里法格子上，就重新贴住光标
+    if (document.querySelector('#bag .cell[data-idx]:hover') && lastEv) moveTip(lastEv);
+    else hideTip();
+  }, true);
+
+  $('#claimX').addEventListener('click', function () { $('#claimDlg').close(); });
+  $('#claimDlg').addEventListener('click', function (e) { if (e.target === this) this.close(); });
+
+  $('#btnGrant9').addEventListener('click', function () {
+    var n = 0;
+    for (var i = 1; i <= 9; i++) {
+      if (st.items.length >= DATA.capacity) break;
+      st.items.push({ s: i, p: null });
+      n++;
+    }
+    if (!n) { toast('背包满了'); return; }
+    save();
+    renderBag(st.items.length - n);
+    toast('发放 ' + n + ' 本');
+  });
+
+  $('#btnClear').addEventListener('click', function () {
+    if (!st.items.length) { toast('背包是空的'); return; }
+    if (!confirm('清空背包？已鉴定的统计不会清零。')) return;
+    st.items = [];
+    save();
+    renderBag(-1);
+  });
+
+  $('#btnReset').addEventListener('click', function () {
+    if (!confirm('重置背包、统计和奖励进度？')) return;
+    st = { items: [], total: 0, hit: 0, best: 0, claimed: {} };
+    save();
+    renderAll();
+    toast('已重置');
+  });
+
+  // ---------- 启动 ----------
+  function boot() {
+    load();
+    fetch('./data/wenxin.json', { cache: 'no-cache' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) {
+        DATA = d;
+        $('#sThr').textContent = d.threshold;
+        $('#cntThr').textContent = d.threshold;
+        $('#cntCap').textContent = d.capacity;
+        migrateOld();
+        renderSlots();
+        renderAll();
+      })
+      .catch(function (e) {
+        $('#slots').innerHTML = '<div style="color:#ffb3c1;font-size:12px">数据加载失败：' + esc(e.message) + '</div>';
+      });
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>
